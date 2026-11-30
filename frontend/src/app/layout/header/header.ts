@@ -1,7 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import { rutaPorRol } from '../../core/auth/ruta-por-rol';
 
 @Component({
   selector: 'app-header',
@@ -10,6 +12,12 @@ import { filter, map, startWith } from 'rxjs';
 })
 export class Header {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+
+  protected readonly inicio = computed(() => {
+    const rol = this.auth.currentUser()?.role;
+    return rol ? rutaPorRol(rol) : null;
+  });
 
   protected readonly visible = toSignal(
     this.router.events.pipe(

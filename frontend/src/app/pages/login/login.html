@@ -63,6 +63,18 @@
 
       </form>
 
+      <div class="authDemo">
+        <strong>Prueba los tres perfiles</strong>
+        <p class="note">Pulsa un perfil para rellenar el formulario.</p>
+        <div class="authDemoGrid">
+          @for (cuenta of cuentasPrueba; track cuenta.email) {
+            <button class="demoAccount" type="button" (click)="rellenar(cuenta)" [disabled]="cargando()">
+              <span>{{ cuenta.icono }}</span>{{ cuenta.rol }}
+            </button>
+          }
+        </div>
+      </div>
+
       <p class="authSwitch">
         ¿Todavía no tienes cuenta?
         <a routerLink="/registro">Regístrate aquí</a>

@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { rutaPorRol } from '../../core/auth/ruta-por-rol';
 
 @Component({
   selector: 'app-login',
@@ -26,6 +27,17 @@ export class Login {
     password: ['', Validators.required]
   });
 
+  protected readonly cuentasPrueba = [
+    { rol: 'Usuario', email: 'lucia@correo.com', password: 'Usuario2026!', icono: '🛍️' },
+    { rol: 'Moderador', email: 'andres@correo.com', password: 'Moderador2026!', icono: '🛡️' },
+    { rol: 'Administrador', email: 'nora@correo.com', password: 'Admin2026!', icono: '⚙️' },
+  ] as const;
+
+  rellenar(cuenta: (typeof this.cuentasPrueba)[number]): void {
+    this.mensajeError.set('');
+    this.formulario.setValue({ email: cuenta.email, password: cuenta.password });
+  }
+
   // Comprobamos los datos y enviamos el login al backend
   iniciarSesion(): void {
     this.mensajeError.set('');
@@ -40,9 +52,8 @@ export class Login {
     this.authService.login(this.formulario.getRawValue())
       .pipe(finalize(() => this.cargando.set(false)))
       .subscribe({
-        next: () => {
-          // Después de iniciar sesión accedemos al catálogo
-          void this.router.navigateByUrl('/explorar');
+        next: (respuesta) => {
+          void this.router.navigateByUrl(rutaPorRol(respuesta.user.role));
         },
         error: (error: HttpErrorResponse) => {
           if (error.status === 401) {
