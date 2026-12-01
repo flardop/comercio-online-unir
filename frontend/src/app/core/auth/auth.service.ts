@@ -1,7 +1,7 @@
 
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { Observable, tap, throwError } from 'rxjs';
+import { firstValueFrom, Observable, tap, throwError } from 'rxjs';
 import {
   AuthUser,
   LoginRequest,
@@ -39,14 +39,6 @@ export class AuthService {
   readonly isAuthenticated = computed(
     () => this.accessTokenSignal() !== null
   );
-
-  constructor() {
-    // Si hay un token guardado, comprobamos su validez
-    // y recuperamos los datos del usuario desde el backend.
-    if (this.accessTokenSignal()) {
-      this.restaurarSesion();
-    }
-  }
 
   // Iniciar sesión con email y contraseña
   login(credentials: LoginRequest): Observable<LoginResponse> {
@@ -108,23 +100,24 @@ export class AuthService {
     );
   }
 
-  // Restaurar la sesión al recargar la aplicación
-  private restaurarSesion(): void {
-    this.getCurrentUser().subscribe({
-      next: () => {
-        // El usuario ya se ha actualizado en getCurrentUser().
-      },
-      error: (error: unknown) => {
-        // Si hay un error de red o del servidor,
-        // no eliminamos el token automáticamente.
-        // Si el backend devuelve 401, getCurrentUser()
-        // ya habrá cerrado la sesión.
+  /**
+   * Lo llama el arranque de Angular. Si hay token guardado, consulta /api/auth/me
+   * antes de mostrar la primera página. Un 401 cierra la sesión; un fallo de red la conserva.
+   */
+  comprobarSesion(): Promise<void> {
+    if (!this.accessTokenSignal()) {
+      return Promise.resolve();
+    }
+
+    return firstValueFrom(this.getCurrentUser()).then(
+      () => undefined,
+      (error: unknown) => {
         console.warn(
           'No se ha podido verificar la sesión.',
           error instanceof HttpErrorResponse ? error.status : ''
         );
       }
-    });
+    );
   }
 
   // Guardar una sesión después del login o registro

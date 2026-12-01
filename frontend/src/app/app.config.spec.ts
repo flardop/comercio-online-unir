@@ -8,6 +8,7 @@ import { UsuarioService } from './core/services/usuario.service';
 
 describe('Configuración de la aplicación', () => {
   it('pasa el id de la URL al input de la pantalla', async () => {
+    sessionStorage.clear();
     const obtener = vi.fn().mockResolvedValue(USERS[2]);
     TestBed.configureTestingModule({
       providers: [

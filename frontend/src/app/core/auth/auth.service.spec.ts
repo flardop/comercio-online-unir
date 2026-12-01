@@ -10,6 +10,42 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service';
 import { AuthUser, LoginResponse } from './auth.models';
 
+describe('AuthService al arrancar', () => {
+  const storageKey = 'chispapp_access_token';
+  const usuario: AuthUser = {
+    id: 1,
+    email: 'lucia@correo.com',
+    username: 'lucia',
+    name: 'Lucía Herrera',
+    role: 'user'
+  };
+
+  afterEach(() => {
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('consulta /auth/me si había un token guardado', async () => {
+    sessionStorage.setItem(storageKey, 'token-de-prueba');
+    TestBed.configureTestingModule({
+      providers: [AuthService, provideHttpClient(), provideHttpClientTesting()]
+    });
+    const httpMock = TestBed.inject(HttpTestingController);
+    const service = TestBed.inject(AuthService);
+
+    const comprobacion = service.comprobarSesion();
+    const req = httpMock.expectOne('/api/auth/me');
+
+    expect(req.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    req.flush({ user: usuario });
+    await comprobacion;
+
+    expect(service.currentUser()).toEqual(usuario);
+    expect(service.isAuthenticated()).toBe(true);
+    httpMock.verify();
+  });
+});
+
 describe('AuthService', () => {
   let service: AuthService;
   let httpMock: HttpTestingController;
