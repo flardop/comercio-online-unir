@@ -181,12 +181,17 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=1");
             assert.equal((await pedir('/articles')).pagination.total, 5);
             await pedir('/articles/1', 404);
+            const accesoAntesBloqueo = await pedir('/auth/login', 200, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
+            assert.ok(accesoAntesBloqueo.accessToken);
             await pool.execute('UPDATE categorias SET activa=FALSE WHERE id=1');
             assert.equal((await pedir('/categories')).length, 4);
             await pedir('/categories/1', 404);
             await pool.execute("UPDATE usuarios SET estado='bloqueado' WHERE id=1");
             await pedir('/users/1', 404);
-            await pedir('/auth/login', 403, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
+            await pedir('/auth/me', 401, { headers: { Authorization: `Bearer ${accesoAntesBloqueo.accessToken}` } });
+            const rechazo = await pedir('/auth/login', 403, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
+            assert.equal(rechazo.error.code, 'ACCOUNT_BLOCKED');
+            assert.equal(rechazo.accessToken, undefined);
         });
         await t.test('la imagen principal llega como lista de imágenes', async () => {
             await pool.execute('UPDATE articulos SET imagen_url=? WHERE id=2', ['https://example.com/prueba.jpg']);

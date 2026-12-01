@@ -56,11 +56,16 @@ export class Login {
           void this.router.navigateByUrl(rutaPorRol(respuesta.user.role));
         },
         error: (error: HttpErrorResponse) => {
+          const mensajeApi = error.error?.error?.message;
           if (error.status === 401) {
             this.mensajeError.set('El correo o la contraseña no son correctos.');
+          } else if (error.status ===403) {
+            this.mensajeError.set(mensajeApi || 'La cuenta está bloqueada o no está activa.');
+          } else if (error.status === 0) {
+            this.mensajeError.set('No se puede conectar con el servidor.');
           } else {
-            this.mensajeError.set(
-              'No se ha podido iniciar sesión. Inténtalo de nuevo.'
+            this.mensajeError.set(mensajeApi || 'No se ha podido iniciar sesión. Inténtalo de nuevo más tarde.'
+
             );
           }
         }

@@ -1,5 +1,6 @@
 
 import { Routes } from '@angular/router';
+import { authGuard, roleGuard } from './core/auth/auth.guard';
 import { Administracion } from './pages/administracion/administracion';
 import { Demo } from './pages/demo/demo';
 import { Explorar } from './pages/explorar/explorar';
@@ -16,9 +17,9 @@ export const routes: Routes = [
   { path: 'login', component: Login, title: 'Iniciar sesión — ChispApp' },
   { path: 'registro', component: Registro, title: 'Crear cuenta — ChispApp' },
   { path: 'explorar', component: Explorar, title: 'Explorar — ChispApp' },
-  { path: 'mis-articulos', component: MisArticulos, title: 'Tus artículos — ChispApp' },
-  { path: 'moderacion', component: Moderacion, title: 'Reportes — ChispApp' },
-  { path: 'administracion', component: Administracion, title: 'Gestión — ChispApp' },
+  { path: 'mis-articulos', component: MisArticulos, title: 'Tus artículos — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['user'] } },
+  { path: 'moderacion', component: Moderacion, title: 'Reportes — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['moderator'] } },
+  { path: 'administracion', component: Administracion, title: 'Gestión — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['admin'] } },
   { path: 'demo', component: Demo, title: 'Endpoints — ChispApp' },
   { path: 'articulos/:id', component: Ficha, title: 'Artículo — ChispApp' },
   { path: 'perfiles/:id', component: Perfil, title: 'Perfil — ChispApp' },
