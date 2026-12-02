@@ -14,6 +14,8 @@ export class Header {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
 
+  protected readonly usuarioActual = this.auth.currentUser;
+
   protected readonly inicio = computed(() => {
     const rol = this.auth.currentUser()?.role;
     return rol ? rutaPorRol(rol) : null;
@@ -27,6 +29,19 @@ export class Header {
     ),
     { initialValue: false },
   );
+
+  buscar(texto: string): void {
+    const q = texto.trim();
+
+    void this.router.navigate(['/explorar'], {
+      queryParams: q ? { q } : {},
+    });
+  }
+
+  salir(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/');
+  }
 
   private muestraCabecera(url: string): boolean {
     const path = url.split('?')[0];

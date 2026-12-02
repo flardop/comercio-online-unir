@@ -7,6 +7,14 @@ import { CategoriaService } from './core/services/categoria.service';
 import { UsuarioService } from './core/services/usuario.service';
 
 describe('Configuración de la aplicación', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
   it('pasa el id de la URL al input de la pantalla', async () => {
     const obtener = vi.fn().mockResolvedValue(USERS[2]);
     TestBed.configureTestingModule({

@@ -7,15 +7,23 @@
         </a>
         <label class="searchBar">
           ⌕
-          <input aria-label="Buscar artículos" placeholder="Buscar productos de segunda mano...">
+          <input aria-label="Buscar artículos" placeholder="Buscar productos de segunda mano..." (keydown.enter)="buscar(busqueda.value)" #busqueda>
         </label>
         <div class="links">
+          @if (usuarioActual(); as usuario) {
           @if (inicio(); as ruta) {
             <a class="navBtn" [routerLink]="ruta" routerLinkActive="selected">Inicio</a>
           }
           <a class="navBtn" routerLink="/explorar" routerLinkActive="selected">▦ Explorar</a>
-          <a class="navBtn" routerLink="/demo" routerLinkActive="selected">Endpoints</a>
-          <a class="outline" routerLink="/">Salir ↗</a>
+
+          <span>{{ usuario.username }}</span>
+
+          <button class="outline" type="button" (click)="salir()">Salir ↗</button>
+        } @else {
+          <a class="navBtn" routerLink="/explorar" routerLinkActive="selected">▦ Explorar</a>
+          <a class="navBtn" routerLink="/login" routerLinkActive="selected">Entrar</a>
+          <a class="navBtn" routerLink="/registro" routerLinkActive="selected">Crear cuenta</a>
+        }
         </div>
       </div>
     </div>
