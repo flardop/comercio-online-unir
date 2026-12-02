@@ -7,7 +7,7 @@
         </a>
         <label class="searchBar">
           ⌕
-          <input aria-label="Buscar artículos" placeholder="Buscar productos de segunda mano...">
+          <input aria-label="Buscar artículos" placeholder="Buscar productos de segunda mano..." (keydown.enter)="buscar(busqueda.value)" #busqueda>
         </label>
         <div class="links">
           @if (usuarioActual(); as usuario) {
@@ -23,7 +23,6 @@
           <a class="navBtn" routerLink="/explorar" routerLinkActive="selected">▦ Explorar</a>
           <a class="navBtn" routerLink="/login" routerLinkActive="selected">Entrar</a>
           <a class="navBtn" routerLink="/registro" routerLinkActive="selected">Crear cuenta</a>
-           <a class="outline" routerLink="/" (click)="salir()">Salir ↗</a>
         }
         </div>
       </div>

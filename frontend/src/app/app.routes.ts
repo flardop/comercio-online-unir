@@ -18,7 +18,7 @@ export const routes: Routes = [
   { path: 'registro', component: Registro, title: 'Crear cuenta — ChispApp' },
   { path: 'explorar', component: Explorar, title: 'Explorar — ChispApp' },
   { path: 'mis-articulos', component: MisArticulos, title: 'Tus artículos — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['user'] } },
-  { path: 'moderacion', component: Moderacion, title: 'Reportes — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['moderator'] } },
+  { path: 'moderacion', component: Moderacion, title: 'Reportes — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['moderator' , 'admin'] } },
   { path: 'administracion', component: Administracion, title: 'Gestión — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['admin'] } },
   { path: 'demo', component: Demo, title: 'Endpoints — ChispApp' },
   { path: 'articulos/:id', component: Ficha, title: 'Artículo — ChispApp' },

@@ -30,6 +30,14 @@ export class Header {
     { initialValue: false },
   );
 
+  buscar(texto: string): void {
+    const q = texto.trim();
+
+    void this.router.navigate(['/explorar'], {
+      queryParams: q ? { q } : {},
+    });
+  }
+
   salir(): void {
     this.auth.logout();
     void this.router.navigateByUrl('/');

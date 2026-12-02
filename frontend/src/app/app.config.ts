@@ -9,6 +9,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(),
-    provideAppInitializer(() => inject(AuthService).restoreSession())
+    provideAppInitializer(() => inject(AuthService).comprobarSesion())
   ]
 };
