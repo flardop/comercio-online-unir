@@ -12,6 +12,7 @@ app.use(express.json({ limit: '32kb' }));
 
 // Route configuration
 app.use("/api", apiRoutes);
+app.use(express.static("public"));
 
 // 404 handler
 app.use((req, res, next) => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { obtenerTodos, obtenerPorId } from '../models/article.model.js';
+import { obtenerTodos, obtenerPorId, eliminar } from '../models/article.model.js';
 
 const filtrosSchema = z.object({
     q: z.string().trim().max(200).optional(),
@@ -24,4 +24,10 @@ export async function obtenerArticuloPorId(req, res) {
     const article = await obtenerPorId(id);
     if (!article) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Artículo no encontrado.' } });
     res.json({ article });
+}
+
+export async function eliminarArticulo(req, res) {
+    const id = req.id;
+    await eliminar(id);
+    res.status(204).send();
 }

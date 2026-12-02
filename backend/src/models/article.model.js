@@ -53,3 +53,15 @@ export async function obtenerPorId(id) {
     const [rows] = await pool.execute(`SELECT ${campos} FROM articulos WHERE id = ? AND estado_publicacion = 'published'`, [id]);
     return rows[0] ? articuloPublico(rows[0]) : null;
 }
+
+export async function crear(articulo) {
+    // a espera de la tabla de imagenes.
+}
+
+export async function actualizar(id, articulo) {
+
+}
+
+export async function eliminar(id) {
+    await pool.execute('UPDATE articulos SET estado_publicacion = "removed" WHERE id = ?', [id]);
+}
