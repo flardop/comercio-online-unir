@@ -168,6 +168,24 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             await pedir('/auth/me', 401, { headers: { Authorization: 'Bearer invalido' } });
             await pedir('/auth/login', 400, enviar({ email: 'incorrecto', password: 'x' }));
         });
+        await t.test('mis artículos requiere sesión y devuelve solo los del usuario, incluidos borradores', async () => {
+            await pedir('/articles/mine', 401);
+            const acceso = await pedir('/auth/login', 200, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
+            const opciones = { headers: { Authorization: `Bearer ${acceso.accessToken}` } };
+            const [propios] = await pool.execute('SELECT id FROM articulos WHERE vendedor_id = ? ORDER BY id', [acceso.user.id]);
+            assert.equal(propios.length, 2);
+            await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=?", [propios[0].id]);
+            try {
+                const listado = await pedir('/articles/mine', 200, opciones);
+                assert.deepEqual(listado.pagination, { page: 1, pageSize: 20, total: 2, totalPages: 1 });
+                assert.deepEqual(listado.data.map(a => a.id).sort((a, b) => a - b), propios.map(a => a.id));
+                assert.ok(listado.data.every(a => a.ownerId === acceso.user.id));
+                assert.ok(listado.data.some(a => a.status === 'draft'));
+                assert.equal((await pedir('/articles/mine?pageSize=1', 200, opciones)).data.length, 1);
+            } finally {
+                await pool.execute("UPDATE articulos SET estado_publicacion='published' WHERE id=?", [propios[0].id]);
+            }
+        });
         await t.test('registro asigna el rol usuario y rechaza duplicados', async () => {
             const nuevaCuenta = { email: 'prueba@correo.com', username: 'prueba_local', password: 'Prueba2026!', name: 'Cuenta de prueba' };
             const registro = await pedir('/auth/register', 201, enviar(nuevaCuenta));
