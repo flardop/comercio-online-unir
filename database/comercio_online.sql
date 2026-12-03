@@ -167,6 +167,23 @@ WHERE NOT EXISTS (
   WHERE a.vendedor_id = u.id AND a.titulo = datos.titulo
 );
 
+-- Borrador de Lucía: sirve para comprobar que Explorar solo muestra publicados.
+-- La foto se guarda como URL, igual que en los artículos de la API actual.
+INSERT INTO articulos
+  (vendedor_id, categoria_id, titulo, descripcion, precio,
+   estado_conservacion, estado_publicacion, ciudad, imagen_url)
+SELECT u.id, c.id, 'Bicicleta en borrador',
+       'Artículo de prueba pendiente de publicar.', 60.00,
+       'good', 'draft', u.ciudad,
+       'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=700&q=80'
+FROM usuarios u
+JOIN categorias c ON c.slug = 'deporte'
+WHERE u.email = 'lucia@correo.com'
+  AND NOT EXISTS (
+    SELECT 1 FROM articulos a
+    WHERE a.vendedor_id = u.id AND a.titulo = 'Bicicleta en borrador'
+  );
+
 -- Comprobación del listado público: solo devuelve artículos publicados.
 SELECT a.id, a.titulo, a.descripcion, a.precio, a.estado_conservacion,
        a.ciudad, a.publicado_en, c.id AS categoria_id,
