@@ -54,12 +54,32 @@ export async function obtenerPorId(id) {
     return rows[0] ? articuloPublico(rows[0]) : null;
 }
 
-export async function crear(articulo) {
-    // a espera de la tabla de imagenes.
+export async function crear(ownerId, datos, imagenes) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const [result] = await connection.execute(
+            `INSERT INTO articulos
+               (vendedor_id, titulo, descripcion, precio, categoria_id, estado_conservacion, ciudad, latitud, longitud, estado_publicacion, imagen_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [ownerId, datos.title, datos.description, datos.price, datos.categoryId,
+             datos.condition, datos.city ?? null, datos.lat ?? null, datos.lng ?? null, datos.status, imagenes[0]?.url ?? null]
+        );
+
+        await connection.commit();
+        return await obtenerPorId(result.insertId);
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+
 }
 
 export async function actualizar(id, articulo) {
-
+    
 }
 
 export async function eliminar(id) {
