@@ -55,4 +55,27 @@ export async function requireArticleOwnerOrAdmin(req, res, next) {
     next();
 }
 
+export async function isOwner(req, res, next) {
+    const article = await obtenerPorId(req.id);
+
+    if (!article) {
+        return res.status(404).json({
+            error: { code: 'NOT_FOUND', message: 'Artículo no encontrado.' }
+        });
+    }
+
+    if (Number(article.ownerId) !== req.auth.userId) {
+        return res.status(403).json({
+            error: {
+                code: 'FORBIDDEN',
+                message: 'Acceso denegado.',
+                details: [{ field: 'user', message: 'El usuario no es el dueño del artículo.' }]
+            }
+        });
+    }
+
+    req.article = article;
+    next();
+}
+
 

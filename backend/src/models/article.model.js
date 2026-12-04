@@ -79,7 +79,17 @@ export async function crear(ownerId, datos, imagenes) {
 }
 
 export async function actualizar(id, articulo) {
-    
+    await pool.execute(
+        `UPDATE articulos
+            SET titulo = ?, descripcion = ?, precio = ?, categoria_id = ?,
+                estado_conservacion = ?, ciudad = ?, latitud = ?, longitud = ?,
+                estado_publicacion = ?, imagen_url = ?
+          WHERE id = ?`,
+        [articulo.title, articulo.description, articulo.price, articulo.categoryId,
+         articulo.condition, articulo.city ?? null, articulo.lat ?? null, articulo.lng ?? null,
+         articulo.status, articulo.images?.[0]?.url ?? null, id]
+    );
+    return obtenerPorId(id);
 }
 
 export async function eliminar(id) {
