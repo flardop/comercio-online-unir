@@ -3,6 +3,7 @@ import { requireAuth } from '../auth.js';
 import {
     altaDeCategoria,
     cambiarCategoria,
+    borrarCategoria,
     cambiarUsuario,
     categorias,
     estadisticas,
@@ -20,5 +21,6 @@ router.get('/roles', roles);
 router.get('/categories', categorias);
 router.post('/categories', altaDeCategoria);
 router.patch('/categories/:id', cambiarCategoria);
+router.delete('/categories/:id', borrarCategoria);
 
 export default router;
