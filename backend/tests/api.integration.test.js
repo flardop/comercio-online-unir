@@ -30,6 +30,12 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
         try {
             await datos.query(semilla);
             await datos.query(semilla);
+            // Las rutas existentes también deben funcionar con las tablas nuevas instaladas.
+            const faseSql = await readFile(new URL('../../database/fase_2.sql', import.meta.url), 'utf8');
+            assert.match(faseSql, /^--[^\n]*\nUSE comercio_online;/);
+            const ampliacion = faseSql.replace(/^--[^\n]*\nUSE comercio_online;\s*/, '');
+            assert.doesNotMatch(ampliacion, /\b(?:USE|CREATE\s+DATABASE|DROP\s+DATABASE)\b/i);
+            await datos.query(ampliacion);
         } finally { await datos.end(); }
 
         Object.assign(process.env, {
@@ -50,18 +56,41 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             return cuerpo;
         }
         const enviar = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const sesionesPrueba = new Map();
 
         await t.test('la semilla se puede cargar dos veces sin duplicar datos', async () => {
-            for (const [tabla, cantidad] of [['usuarios', 3], ['roles', 3], ['categorias', 5], ['articulos', 6]]) {
+            for (const [tabla, cantidad] of [['usuarios', 3], ['roles', 3], ['categorias', 5], ['articulos', 7]]) {
                 const [[fila]] = await pool.query(`SELECT COUNT(*) AS total FROM ${tabla}`);
                 assert.equal(Number(fila.total), cantidad, tabla);
+            }
+        });
+        await t.test('el borrador de la semilla tiene foto y queda fuera de las rutas públicas', async () => {
+            const [[borrador]] = await pool.query("SELECT id, vendedor_id, imagen_url, publicado_en FROM articulos WHERE titulo = 'Bicicleta en borrador' AND estado_publicacion = 'draft'");
+            assert.ok(borrador, 'La semilla debe incluir el borrador de prueba.');
+            assert.ok(borrador.imagen_url);
+            assert.equal(borrador.publicado_en, null);
+            for (const filtro of ['', `?ownerId=${borrador.vendedor_id}`, '?q=Bicicleta']) {
+                const listado = await pedir(`/articles${filtro}`);
+                assert.ok(listado.data.every(articulo => articulo.id !== Number(borrador.id)));
+            }
+            await pedir(`/articles/${borrador.id}`, 404);
+            // Se usa el borrador para no cambiar los seis artículos de la demo.
+            try {
+                for (const estado of ['draft', 'published', 'in_review', 'removed', 'sold']) {
+                    await pool.execute('UPDATE articulos SET estado_publicacion=? WHERE id=?', [estado, borrador.id]);
+                    const listado = await pedir(`/articles?ownerId=${borrador.vendedor_id}`);
+                    assert.equal(listado.data.some(articulo => articulo.id === Number(borrador.id)), estado === 'published', estado);
+                    await pedir(`/articles/${borrador.id}`, estado === 'published' ? 200 : 404);
+                }
+            } finally {
+                await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=?", [borrador.id]);
             }
         });
         await t.test('listado y ficha respetan el contrato de frontend', async () => {
             await pedir('/health');
             const listado = await pedir('/articles');
-            assert.deepEqual(listado.pagination, { page: 1, pageSize: 20, total: 6, totalPages: 1 });
-            assert.equal(listado.data.length, 6);
+            assert.deepEqual(listado.pagination, { page: 1, pageSize: 20, total: 5, totalPages: 1 });
+            assert.equal(listado.data.length, 5);
             const campos = ['id', 'ownerId', 'title', 'description', 'price', 'categoryId', 'condition', 'status', 'city', 'lat', 'lng', 'images', 'createdAt'].sort();
             for (const articulo of listado.data) {
                 assert.deepEqual(Object.keys(articulo).sort(), campos);
@@ -121,7 +150,7 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
         await t.test('paginación y orden por precio', async () => {
             const primera = await pedir('/articles?pageSize=2');
             const segunda = await pedir('/articles?pageSize=2&page=2');
-            assert.deepEqual(primera.pagination, { page: 1, pageSize: 2, total: 6, totalPages: 3 });
+            assert.deepEqual(primera.pagination, { page: 1, pageSize: 2, total: 5, totalPages: 3 });
             assert.equal(primera.data.length, 2);
             assert.equal(segunda.data.length, 2);
             assert.ok(primera.data.every(a => segunda.data.every(b => a.id !== b.id)));
@@ -157,6 +186,7 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
                 ['nora@correo.com', 'Admin2026!', 'admin']
             ]) {
                 const acceso = await pedir('/auth/login', 200, enviar({ email, password }));
+                sesionesPrueba.set(rol, acceso);
                 assert.ok(acceso.accessToken);
                 assert.equal(acceso.user.role, rol);
                 const sesion = await pedir('/auth/me', 200, { headers: { Authorization: `Bearer ${acceso.accessToken}` } });
@@ -167,6 +197,25 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             await pedir('/auth/me', 401);
             await pedir('/auth/me', 401, { headers: { Authorization: 'Bearer invalido' } });
             await pedir('/auth/login', 400, enviar({ email: 'incorrecto', password: 'x' }));
+        });
+        await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
+            await pedir('/admin/stats', 401);
+            await pedir('/admin/stats', 401, { headers: { Authorization: 'Bearer invalido' } });
+            const opciones = rol => ({ headers: { Authorization: `Bearer ${sesionesPrueba.get(rol).accessToken}` } });
+            for (const rol of ['user', 'moderator']) {
+                assert.equal((await pedir('/admin/stats', 403, opciones(rol))).error.code, 'FORBIDDEN');
+            }
+            assert.deepEqual(await pedir('/admin/stats', 200, opciones('admin')), {
+                stats: { publishedArticles: 5, activeUsers: 3, handledReports: 0, soldArticles: 0 }
+            });
+            const id = sesionesPrueba.get('admin').user.id;
+            await pool.execute("UPDATE usuarios SET estado='bloqueado' WHERE id=?", [id]);
+            try { await pedir('/admin/stats', 401, opciones('admin')); }
+            finally { await pool.execute("UPDATE usuarios SET estado='activo' WHERE id=?", [id]); }
+            const [[rol]] = await pool.query("SELECT id FROM roles WHERE nombre='administrador'");
+            await pool.execute('DELETE FROM usuario_roles WHERE usuario_id=? AND rol_id=?', [id, rol.id]);
+            try { await pedir('/admin/stats', 403, opciones('admin')); }
+            finally { await pool.execute('INSERT INTO usuario_roles (usuario_id, rol_id) VALUES (?, ?)', [id, rol.id]); }
         });
         await t.test('registro asigna el rol usuario y rechaza duplicados', async () => {
             const nuevaCuenta = { email: 'prueba@correo.com', username: 'prueba_local', password: 'Prueba2026!', name: 'Cuenta de prueba' };
@@ -179,7 +228,7 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
         });
         await t.test('artículos no publicados y recursos inactivos quedan ocultos', async () => {
             await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=1");
-            assert.equal((await pedir('/articles')).pagination.total, 5);
+            assert.equal((await pedir('/articles')).pagination.total, 4);
             await pedir('/articles/1', 404);
             const accesoAntesBloqueo = await pedir('/auth/login', 200, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
             assert.ok(accesoAntesBloqueo.accessToken);
