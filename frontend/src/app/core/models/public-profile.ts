@@ -8,3 +8,5 @@ export interface PublicProfile {
   ratingAverage: number;
   ratingCount: number;
 }
+
+export type ActualizarPerfilPropio = Partial<Pick<PublicProfile, 'username' | 'city' | 'avatarUrl' | 'bio'>>;
