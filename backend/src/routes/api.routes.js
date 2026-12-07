@@ -4,6 +4,7 @@ import apiCategories from './category.router.js';
 import apiAuth from './auth.router.js';
 import apiUsers from './users.router.js';
 import apiModeration from './moderation.router.js';
+import apiAdmin from './admin.router.js';
 
 const router = Router();
 
@@ -12,6 +13,7 @@ router.use('/categories', apiCategories);
 router.use('/auth', apiAuth);
 router.use('/users', apiUsers);
 router.use('/moderation', apiModeration);
+router.use('/admin', apiAdmin);
 router.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 export default router;
