@@ -177,3 +177,60 @@ JOIN categorias c ON c.id = a.categoria_id
 JOIN usuarios u ON u.id = a.vendedor_id
 WHERE a.estado_publicacion = 'published'
 ORDER BY a.publicado_en DESC, a.id DESC;
+
+CREATE TABLE IF NOT EXISTS reportes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  articulo_id BIGINT UNSIGNED NOT NULL,
+  reportante_id BIGINT UNSIGNED NOT NULL,
+  motivo VARCHAR(500) NOT NULL,
+  estado ENUM('pendiente', 'resuelto') NOT NULL DEFAULT 'pendiente',
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reportes_articulo FOREIGN KEY (articulo_id)
+    REFERENCES articulos(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_reportes_reportante FOREIGN KEY (reportante_id)
+    REFERENCES usuarios(id) ON DELETE RESTRICT,
+  INDEX idx_reportes_estado (estado, creado_en)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS historial_moderacion (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  articulo_id BIGINT UNSIGNED NOT NULL,
+  moderador_id BIGINT UNSIGNED NOT NULL,
+  accion ENUM('mantener', 'retirar') NOT NULL,
+  nota VARCHAR(500) NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_historial_articulo FOREIGN KEY (articulo_id)
+    REFERENCES articulos(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_historial_moderador FOREIGN KEY (moderador_id)
+    REFERENCES usuarios(id) ON DELETE RESTRICT,
+  INDEX idx_historial_creado (creado_en)
+) ENGINE=InnoDB;
+
+INSERT INTO reportes (articulo_id, reportante_id, motivo, estado)
+SELECT a.id, u.id, 'El anuncio no coincide con el producto.', 'pendiente'
+FROM articulos a
+JOIN usuarios vendedor ON vendedor.id = a.vendedor_id
+JOIN usuarios u ON u.email = 'lucia@correo.com'
+WHERE vendedor.email = 'nora@correo.com'
+  AND a.titulo = 'Auriculares inalámbricos'
+  AND NOT EXISTS (
+    SELECT 1 FROM reportes r
+    WHERE r.articulo_id = a.id AND r.reportante_id = u.id AND r.estado = 'pendiente'
+  );
+
+UPDATE articulos a
+JOIN reportes r ON r.articulo_id = a.id AND r.estado = 'pendiente'
+SET a.estado_publicacion = 'in_review'
+WHERE a.estado_publicacion = 'published';
+
+INSERT INTO historial_moderacion (articulo_id, moderador_id, accion, nota)
+SELECT a.id, u.id, 'mantener', 'El artículo puede seguir publicado.'
+FROM articulos a
+JOIN usuarios vendedor ON vendedor.id = a.vendedor_id
+JOIN usuarios u ON u.email = 'andres@correo.com'
+WHERE vendedor.email = 'lucia@correo.com'
+  AND a.titulo = 'Mochila de senderismo'
+  AND NOT EXISTS (
+    SELECT 1 FROM historial_moderacion h
+    WHERE h.articulo_id = a.id AND h.moderador_id = u.id AND h.accion = 'mantener'
+  );
