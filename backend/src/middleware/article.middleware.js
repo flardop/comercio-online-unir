@@ -101,7 +101,6 @@ export async function isOwner(req, res, next) {
 
 export async function requireConversation(req, res, next) {
     const article = req.article;
-    console.log(req.body);
     const buyer = await obtenerUserPorId(req.body.buyerId);
     if (!buyer) {
         return res.status(404).json({
