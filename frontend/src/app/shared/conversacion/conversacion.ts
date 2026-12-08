@@ -40,7 +40,13 @@ export class Conversacion {
       return;
     }
 
+    // Comunicamos el mensaje, pero conservamos el texto.
+    // El componente que conecta con la API confirmará el envío.
     this.enviar.emit(contenido);
+  }
+
+  // Se llama únicamente cuando el servidor confirma el envío.
+  confirmarEnvio(): void {
     this.borrador.set('');
   }
 }

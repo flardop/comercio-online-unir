@@ -54,7 +54,7 @@ describe('Conversacion', () => {
     expect(propios.length).toBe(1);
   });
 
-  it('emite el mensaje al enviar el formulario', () => {
+  it('conserva el mensaje hasta que se confirma su envio', () => {
     const fixture = preparar();
     const componente = fixture.componentInstance;
     const recibir = vi.fn();
@@ -82,6 +82,14 @@ describe('Conversacion', () => {
     expect(recibir).toHaveBeenCalledWith(
       'Hola, me interesa el artículo',
     );
+
+    // El texto no desaparece antes de recibir confirmacion.
+    expect(campo.value).toBe('  Hola, me interesa el artículo  ');
+
+    // Simulamos que la API ha confirmado el envio.
+    componente.confirmarEnvio();
+    fixture.detectChanges();
+
     expect(campo.value).toBe('');
   });
 
@@ -91,6 +99,34 @@ describe('Conversacion', () => {
     const recibir = vi.fn();
 
     componente.enviar.subscribe(recibir);
+
+    const formulario = fixture.nativeElement.querySelector(
+      'form',
+    ) as HTMLFormElement;
+
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+
+    expect(recibir).not.toHaveBeenCalled();
+  });
+
+  it('no permite enviar mientras hay otro mensaje en proceso', () => {
+    const fixture = preparar();
+    const componente = fixture.componentInstance;
+    const recibir = vi.fn();
+
+    componente.enviar.subscribe(recibir);
+
+    const campo = fixture.nativeElement.querySelector(
+      'textarea',
+    ) as HTMLTextAreaElement;
+
+    campo.value = 'Hola, ¿sigue disponible?';
+    campo.dispatchEvent(new Event('input'));
+
+    fixture.componentRef.setInput('enviando', true);
+    fixture.detectChanges();
 
     const formulario = fixture.nativeElement.querySelector(
       'form',
