@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import { z } from 'zod';
-import { obtenerTodos, obtenerPorId, eliminar, crear, actualizar } from '../models/article.model.js';
+import { obtenerTodos, obtenerPorId, eliminar, crear, actualizar, marcarVendido } from '../models/article.model.js';
 
 const filtrosSchema = z.object({
     q: z.string().trim().max(200).optional(),
@@ -174,4 +174,10 @@ export async function eliminarArticulo(req, res) {
     const id = req.id;
     await eliminar(id);
     res.status(204).send();
+}
+
+export async function vendidoArticulo(req, res) {
+    const id = req.id;
+    await marcarVendido(id);
+    res.status(200).send();
 }

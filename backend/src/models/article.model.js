@@ -95,3 +95,7 @@ export async function actualizar(id, articulo) {
 export async function eliminar(id) {
     await pool.execute('UPDATE articulos SET estado_publicacion = "removed" WHERE id = ?', [id]);
 }
+
+export async function marcarVendido(id) {
+    await pool.execute('UPDATE articulos SET estado_publicacion = "sold" WHERE id = ?', [id]);
+}
