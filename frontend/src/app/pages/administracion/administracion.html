@@ -57,6 +57,16 @@
                 <option value="moderator">Moderador</option>
                 <option value="admin">Administrador</option>
               </select>
+              @if (usuario.status !== 'eliminado' && !esUnoMismo(usuario.id)) {
+                <button
+                  type="button"
+                  class="outline"
+                  [disabled]="guardando() !== null"
+                  (click)="darDeBajaUsuario(usuario)"
+                >
+                  Dar de baja
+                </button>
+              }
               <button
                 type="button"
                 class="outline"
@@ -119,9 +129,17 @@
               type="button"
               class="outline"
               [disabled]="guardando() !== null"
-              (click)="cambiarCategoria(categoria)"
+              (click)="renombrarCategoria(categoria)"
             >
-              {{ categoria.isActive ? 'Ocultar' : 'Activar' }}
+            Cambiar nombre
+            </button>
+            <button
+              type="button"
+              class="outline"
+              [disabled]="guardando() !== null"
+              [title]="categoria.articleCount > 0 ? 'Tiene artículos asociados; puedes pcultarla.' : 'Borrar categoría'"
+              (click)="eliminarCategoria(categoria)">
+              Borrar
             </button>
           </li>
         }

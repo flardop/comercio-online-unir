@@ -102,8 +102,15 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             }
         });
         await t.test('los filtros funcionan por separado y combinados', async () => {
+          const [[categoriaElectronica]] = await pool.query("SELECT id FROM categorias WHERE slug = 'electronica'");
+assert.ok(categoriaElectronica, 'Debe existir la categoría Electrónica.');
+const [articulosElectronica] = await pool.execute(
+    `SELECT id FROM articulos WHERE categoria_id = ? AND estado_publicacion = 'published' ORDER BY id`, [categoriaElectronica.id]);
+const idsElectronica = articulosElectronica.map(
+    (articulo) => Number(articulo.id)
+);
             for (const [filtro, ids] of [
-                ['city=Bilbao', [2, 5]], ['categoryId=1', [1, 2]], ['q=Cámara', [2]],
+                ['city=Bilbao', [2, 5]], [`categoryId=${categoriaElectronica.id}`, idsElectronica], ['q=Cámara', [2]],
                 ['maxPrice=20', [3, 4]], ['minPrice=40', [2]], ['condition=fair', [5]],
                 ['city=Bilbao&categoryId=1&minPrice=50&maxPrice=90', [2]],
                 [`q=${encodeURIComponent("' OR 1=1 --")}`, []]
@@ -162,6 +169,11 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
         await t.test('categorías activas y perfiles sin datos privados', async () => {
             const categorias = await pedir('/categories');
             assert.equal(categorias.length, 5);
+            const [[categoriaElectronica]] = await pool.query("SELECT id FROM categorias WHERE slug = 'electronica'");
+            assert.ok(categoriaElectronica, 'Debe existir la categoría Electrónica.');
+
+            const [articulosElectronica] = await pool.execute(`SELECT id FROM articulos WHERE categoria_id = ? AND estado_publicacion = 'published' ORDER BY id`, [categoriaElectronica.id]);
+            const idsElectrionica = articulosElectronica.map((articulo) => Number(articulo.id));
             for (const categoria of categorias) {
                 assert.deepEqual(Object.keys(categoria).sort(), ['id', 'name', 'slug', 'parentId', 'isActive'].sort());
                 assert.equal(categoria.isActive, true);
@@ -227,9 +239,14 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             await pedir('/auth/register', 409, enviar(nuevaCuenta));
         });
         await t.test('artículos no publicados y recursos inactivos quedan ocultos', async () => {
-            await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=1");
-            assert.equal((await pedir('/articles')).pagination.total, 4);
-            await pedir('/articles/1', 404);
+            const totalAntes = (await pedir('/articles')).pagination.total;
+            const [[articuloPublicado]] = await pool.query( `SELECT id FROM articulos WHERE estado_publicacion = 'published' ORDER BY id LIMIT 1`);
+            assert.ok(articuloPublicado, 'Debe haber al menos un articulo publicado.');
+            const idArticulo = Number(articuloPublicado.id);
+            try { await pool.execute( "UPDATE articulos SET estado_publicacion='draft' WHERE id=?", [idArticulo]);
+            assert.equal((await pedir('/articles')).pagination.total, totalAntes - 1);
+            await pedir(`/articles/${idArticulo}`, 404);
+            } finally { await pool.execute("UPDATE articulos SET estado_publicacion='published' WHERE id=?", [idArticulo]); }
             const accesoAntesBloqueo = await pedir('/auth/login', 200, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
             assert.ok(accesoAntesBloqueo.accessToken);
             await pool.execute('UPDATE categorias SET activa=FALSE WHERE id=1');
@@ -243,6 +260,9 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             assert.equal(rechazo.accessToken, undefined);
         });
         await t.test('la imagen principal llega como lista de imágenes', async () => {
+          const [[artuculoPublicado]] = await pool.query( `SELECT id FROM articulos WHERE estado_publicacion = 'published' ORDER BY id LIMIT 1`);
+          assert.ok(artuculoPublicado, 'Debe haber al menos un articulo publicado.');
+          const idArticulo = Number(artuculoPublicado.id);
             await pool.execute('UPDATE articulos SET imagen_url=? WHERE id=2', ['https://example.com/prueba.jpg']);
             assert.deepEqual((await pedir('/articles/2')).article.images, [{ id: 2, url: 'https://example.com/prueba.jpg', sortOrder: 0 }]);
         });

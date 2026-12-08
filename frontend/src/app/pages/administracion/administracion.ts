@@ -97,13 +97,35 @@ export class Administracion {
     this.guardando.set(categoria.id);
     this.aviso.set(null);
     try {
-      await this.administracion.cambiarCategoria(categoria.id, !categoria.isActive);
+      await this.administracion.cambiarCategoria(categoria.id, { isActive: !categoria.isActive });
       await this.refrescar();
     } catch (error) {
       this.aviso.set(mensaje(error, 'No se ha podido actualizar la categoría.'));
     } finally {
       this.guardando.set(null);
     }
+
+  }
+
+  protected async darDeBajaUsuario(usuario: UsuarioAdmin): Promise<void> {
+      if (usuario.status === 'eliminado' || this.esUnoMismo(usuario.id)) return;
+
+      if (!window.confirm(`¿Dar de baja la cuenta de ${usuario.email}?`)) return;
+
+      await this.aplicar(usuario.id, () => this.administracion.cambiarUsuario(usuario.id, { status: 'eliminado' }),);
+    }
+
+protected async renombrarCategoria(categoria: CategoriaAdmin): Promise<void> {
+    const nuevoNombre = window.prompt('Nuevo nombre de la categoría:', categoria.name)?.trim();
+
+    if (!nuevoNombre || nuevoNombre === categoria.name) return;
+
+    await this.aplicar(categoria.id, () => this.administracion.cambiarCategoria(categoria.id, { name: nuevoNombre }));
+  }
+
+  protected async eliminarCategoria(categoria: CategoriaAdmin): Promise<void> {
+    if (!window.confirm(`¿Eliminar la categoría "${categoria.name}"?`)) return;
+    await this.aplicar(categoria.id, () => this.administracion.eliminarCategoria(categoria.id));
   }
 
   private async aplicar(id: number, accion: () => Promise<unknown>): Promise<void> {

@@ -64,12 +64,20 @@ export class AdministracionService {
     return respuesta.category;
   }
 
-  async cambiarCategoria(id: number, isActive: boolean): Promise<CategoriaAdmin> {
+  async cambiarCategoria(id: number, cambios: { name?: string; isActive?: boolean },): Promise<CategoriaAdmin> {
     const respuesta = await firstValueFrom(
-      this.http.patch<{ category: CategoriaAdmin }>(`${this.apiUrl}/categories/${id}`, { isActive }, {
+      this.http.patch<{ category: CategoriaAdmin }>(`${this.apiUrl}/categories/${id}`,
+        cambios,
+        {headers: this.auth.cabecerasAutorizacion(),},
+    ),);
+    return respuesta.category;
+  }
+
+  async eliminarCategoria(id: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<void>(`${this.apiUrl}/categories/${id}`, {
         headers: this.auth.cabecerasAutorizacion(),
       }),
     );
-    return respuesta.category;
   }
 }

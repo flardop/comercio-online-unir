@@ -3,11 +3,12 @@ import {
     actualizarCategoria,
     actualizarUsuario,
     crearCategoria,
-    esAdministrador,
+    eliminarCategoria as eliminarCategoriaModel,
     listarCategorias,
     listarRoles,
     listarUsuarios,
     obtenerEstadisticas,
+    obtenerUsuario,
 } from '../models/admin.model.js';
 
 function denegado(res) {
@@ -17,10 +18,23 @@ function denegado(res) {
 }
 
 async function exigirAdmin(req, res) {
-    if (!(await esAdministrador(req.auth.userId))) {
+  const usuario = await obtenerUsuario(req.auth.userId);
+
+    if (!usuario || usuario.status !== 'activo') {
+        res.status(401).json({
+            error: {
+                code: 'UNAUTHENTICATED',
+                message: 'La sesión ya no es válida.',
+            },
+        });
+        return false;
+    }
+
+    if (usuario.role !== 'admin') {
         denegado(res);
         return false;
     }
+
     return true;
 }
 
@@ -34,7 +48,7 @@ function responderError(res, error) {
 }
 
 const cambioUsuario = z.object({
-    status: z.enum(['activo', 'bloqueado']).optional(),
+    status: z.enum(['activo', 'bloqueado', 'eliminado']).optional(),
     role: z.enum(['user', 'moderator', 'admin']).optional(),
 }).refine((valor) => valor.status !== undefined || valor.role !== undefined, {
     message: 'Indica el estado o el rol.',
@@ -45,8 +59,12 @@ const altaCategoria = z.object({
 });
 
 const cambioCategoria = z.object({
-    isActive: z.boolean(),
-});
+  name: z.string().trim().min(2).max(100).optional(),
+    isActive: z.boolean().optional(),
+}).refine(
+  (valor) => valor.name !== undefined || valor.isActive !== undefined,
+  { message: 'Indica el nombre o el estado de la categoría.' }
+);
 
 export async function estadisticas(req, res) {
     if (!(await exigirAdmin(req, res))) return;
@@ -94,8 +112,30 @@ export async function cambiarCategoria(req, res) {
     if (!id) {
         return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Categoría no encontrada.' } });
     }
-    const { isActive } = cambioCategoria.parse(req.body ?? {});
-    const resultado = await actualizarCategoria(id, isActive);
+    const cambios = cambioCategoria.parse(req.body ?? {});
+    const resultado = await actualizarCategoria(id, cambios);
     if (resultado.error) return responderError(res, resultado.error);
     res.json({ category: resultado.category });
+}
+
+export async function borrarCategoria(req, res) {
+    if (!(await exigirAdmin(req, res))) return;
+
+    const id = idValido(req.params.id);
+    if (!id) {
+        return res.status(404).json({
+            error: {
+                code: 'NOT_FOUND',
+                message: 'Categoría no encontrada.',
+            },
+        });
+    }
+
+    const resultado = await eliminarCategoriaModelo(id);
+
+    if (resultado.error) {
+        return responderError(res, resultado.error);
+    }
+
+    return res.status(204).send();
 }
