@@ -237,6 +237,14 @@ const idsElectronica = articulosElectronica.map(
             const acceso = await pedir('/auth/login', 200, enviar(nuevaCuenta));
             assert.equal(acceso.user.id, registro.user.id);
             await pedir('/auth/register', 409, enviar(nuevaCuenta));
+              assert.equal(acceso.user.id, registro.user.id);
+            const cambiosPerfil = {username: 'prueba_local_actualizada',bio: 'Biografía de prueba',city: 'Bilbao',avatarUrl: 'https://example.com/perfil.jpg',
+    };
+            const actualizado = await pedir('/users/me', 200, {method: 'PATCH', headers: { 'Content-Type': 'application/json',Authorization: `Bearer ${registro.accessToken}`,},
+        body: JSON.stringify(cambiosPerfil),
+    });
+
+        await pedir('/auth/register', 409, enviar(nuevaCuenta));
         });
         await t.test('artículos no publicados y recursos inactivos quedan ocultos', async () => {
             const totalAntes = (await pedir('/articles')).pagination.total;
