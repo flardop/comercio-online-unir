@@ -53,6 +53,7 @@ describe('Administracion', () => {
   const cambiarUsuario = vi.fn();
   const crearCategoria = vi.fn();
   const cambiarCategoria = vi.fn();
+  const eliminarCategoria = vi.fn();
   const sesion = signal({ id: 3, role: 'admin' as const });
 
   beforeEach(() => {
@@ -63,12 +64,13 @@ describe('Administracion', () => {
     cambiarUsuario.mockReset().mockResolvedValue({ ...LUCIA, status: 'bloqueado' });
     crearCategoria.mockReset().mockResolvedValue({ ...CATEGORIA, id: 9, name: 'Juguetes', slug: 'juguetes', articleCount: 0 });
     cambiarCategoria.mockReset().mockResolvedValue({ ...CATEGORIA, isActive: false });
+    eliminarCategoria.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'administracion', component: Administracion }]),
         {
           provide: AdministracionService,
-          useValue: { estadisticas, usuarios, roles, categorias, cambiarUsuario, crearCategoria, cambiarCategoria },
+          useValue: { estadisticas, usuarios, roles, categorias, cambiarUsuario, crearCategoria, cambiarCategoria, eliminarCategoria },
         },
         { provide: AuthService, useValue: { currentUser: sesion } },
       ],
@@ -93,19 +95,35 @@ describe('Administracion', () => {
     expect(raiz.textContent).toContain('Hogar');
   });
 
-  it('bloquea a otro usuario y oculta una categoría', async () => {
-    const { harness, raiz } = await abrir();
-    const botones = [...raiz.querySelectorAll('button')].map((boton) => boton.textContent?.trim());
-    expect(botones).toContain('Bloquear');
+  function boton(raiz: HTMLElement, texto: string): HTMLButtonElement {
+    const encontrado = [...raiz.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto);
+    expect(encontrado, `no hay botón «${texto}»`).toBeDefined();
+    return encontrado as HTMLButtonElement;
+  }
 
-    (raiz.querySelector('.fila .outline') as HTMLButtonElement).click();
+  it('bloquea a otro usuario', async () => {
+    const { harness, raiz } = await abrir();
+    boton(raiz, 'Bloquear').click();
     await esperar(harness);
     expect(cambiarUsuario).toHaveBeenCalledWith(1, { status: 'bloqueado' });
+  });
 
-    const ocultar = [...raiz.querySelectorAll('button')].find((boton) => boton.textContent?.trim() === 'Ocultar');
-    ocultar?.click();
+  it('cambia el nombre de una categoría', async () => {
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Casa');
+    const { harness, raiz } = await abrir();
+    boton(raiz, 'Cambiar nombre').click();
     await esperar(harness);
-    expect(cambiarCategoria).toHaveBeenCalledWith(2, false);
+    expect(cambiarCategoria).toHaveBeenCalledWith(2, { name: 'Casa' });
+    prompt.mockRestore();
+  });
+
+  it('borra una categoría si se confirma', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { harness, raiz } = await abrir();
+    boton(raiz, 'Borrar').click();
+    await esperar(harness);
+    expect(eliminarCategoria).toHaveBeenCalledWith(2);
+    confirmar.mockRestore();
   });
 
   it('avisa cuando no se puede cargar', async () => {
