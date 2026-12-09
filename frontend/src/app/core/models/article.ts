@@ -24,6 +24,17 @@ export interface Article {
   createdAt: string;
 }
 
+/** Datos que se envían al crear o editar un artículo (POST y PATCH /articles). Sin fotos ni coordenadas por ahora. */
+export interface ArticleInput {
+  title: string;
+  description: string;
+  price: number;
+  categoryId: number;
+  condition: Condition;
+  city: string;
+  status: 'draft' | 'published';
+}
+
 export interface Pagination {
   page: number;
   pageSize: number;

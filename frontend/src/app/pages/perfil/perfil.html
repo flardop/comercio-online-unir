@@ -20,6 +20,52 @@
       @if (p.biografia) {
         <p class="perfil-bio">{{ p.biografia }}</p>
       }
+      @if (esMio()) {
+        <hr>
+        <h2 class="sectionTitle">Editar mi perfil</h2>
+        <form [formGroup]="formulario" (ngSubmit)="guardar()">
+          <label class="field">
+            <span>Nombre de usuario</span>
+            <input type="text" formControlName="username">
+          </label>
+          @if (formulario.controls.username.touched && formulario.controls.username.invalid) {
+            <p class="fieldError">El nombre de usuario tiene de 3 a 40 caracteres: letras, números, punto, guion y guion bajo.</p>
+          }
+
+          <label class="field">
+            <span>Biografía (opcional)</span>
+            <textarea formControlName="bio" rows="3"></textarea>
+          </label>
+          @if (formulario.controls.bio.touched && formulario.controls.bio.invalid) {
+            <p class="fieldError">La biografía no puede pasar de 2000 caracteres.</p>
+          }
+
+          <label class="field">
+            <span>Ciudad (opcional)</span>
+            <input type="text" formControlName="city">
+          </label>
+          @if (formulario.controls.city.touched && formulario.controls.city.invalid) {
+            <p class="fieldError">La ciudad no puede pasar de 100 caracteres.</p>
+          }
+
+          <label class="field">
+            <span>Foto de perfil (dirección web, opcional)</span>
+            <input type="url" formControlName="avatarUrl" placeholder="https://…">
+          </label>
+          @if (formulario.controls.avatarUrl.touched && formulario.controls.avatarUrl.invalid) {
+            <p class="fieldError">La foto debe ser una dirección web que empiece por http:// o https://.</p>
+          }
+
+          @if (errorGuardado()) {
+            <p role="alert" class="fieldError">{{ errorGuardado() }}</p>
+          }
+          @if (mensajeGuardado()) {
+            <p role="status">{{ mensajeGuardado() }}</p>
+          }
+
+          <button class="primary" type="submit" [disabled]="guardando()">Guardar cambios</button>
+        </form>
+      }
       <hr>
       <h2 class="sectionTitle">Artículos publicados</h2>
       <div class="cards">
