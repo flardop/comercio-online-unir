@@ -210,6 +210,84 @@ const idsElectronica = articulosElectronica.map(
             await pedir('/auth/me', 401, { headers: { Authorization: 'Bearer invalido' } });
             await pedir('/auth/login', 400, enviar({ email: 'incorrecto', password: 'x' }));
         });
+        await t.test('comprador y vendedor comparten el hilo y un tercero no puede leerlo', async () => {
+            const comprador = sesionesPrueba.get('user');
+            const vendedor = sesionesPrueba.get('moderator');
+            const tercero = sesionesPrueba.get('admin');
+            const [[articulo]] = await pool.execute(
+                "SELECT id FROM articulos WHERE vendedor_id = ? AND estado_publicacion = 'published' ORDER BY id LIMIT 1",
+                [vendedor.user.id]
+            );
+            assert.ok(articulo, 'El vendedor debe tener un artículo publicado para iniciar el hilo.');
+            const articleId = Number(articulo.id);
+            const autenticar = (sesion) => ({
+                headers: { Authorization: `Bearer ${sesion.accessToken}` }
+            });
+
+            await pedir(`/articles/${articleId}/messages`, 401);
+            await pedir(`/articles/${articleId}/messages`, 400, autenticar(vendedor));
+            assert.deepEqual(await pedir(`/articles/${articleId}/messages`, 200, autenticar(comprador)), { data: [] });
+
+            const primerEnvio = await pedir(`/articles/${articleId}/messages`, 201, {
+                ...enviar({ content: '  Hola, ¿sigue disponible?  ' }),
+                headers: {
+                    ...autenticar(comprador).headers,
+                    'Content-Type': 'application/json'
+                }
+            });
+            assert.deepEqual(Object.keys(primerEnvio.message).sort(), [
+                'id', 'senderId', 'senderName', 'content', 'createdAt'
+            ].sort());
+            assert.equal(primerEnvio.message.senderId, comprador.user.id);
+            assert.equal(primerEnvio.message.senderName, comprador.user.name);
+            assert.equal(primerEnvio.message.content, 'Hola, ¿sigue disponible?');
+            assert.equal('email' in primerEnvio.message, false);
+            assert.equal('phone' in primerEnvio.message, false);
+
+            const hiloVendedor = await pedir(
+                `/articles/${articleId}/messages?buyerId=${comprador.user.id}`,
+                200,
+                autenticar(vendedor)
+            );
+            assert.equal(hiloVendedor.data.length, 1);
+            assert.equal(hiloVendedor.data[0].id, primerEnvio.message.id);
+            await pedir(
+                `/articles/${articleId}/messages?buyerId=${tercero.user.id}`,
+                403,
+                autenticar(comprador)
+            );
+            const hiloPropioTercero = await pedir(
+                `/articles/${articleId}/messages`,
+                200,
+                autenticar(tercero)
+            );
+            assert.deepEqual(hiloPropioTercero.data, []);
+
+            const respuestaVendedor = await pedir(
+                `/articles/${articleId}/messages?buyerId=${comprador.user.id}`,
+                201,
+                {
+                    ...enviar({ content: 'Sí, todavía está disponible.' }),
+                    headers: {
+                        ...autenticar(vendedor).headers,
+                        'Content-Type': 'application/json'
+                    }
+                }
+            );
+            assert.equal(respuestaVendedor.message.senderId, vendedor.user.id);
+
+            const hiloComprador = await pedir(`/articles/${articleId}/messages`, 200, autenticar(comprador));
+            assert.equal(hiloComprador.data.length, 2);
+            assert.deepEqual(
+                hiloComprador.data.map((mensaje) => mensaje.senderId),
+                [comprador.user.id, vendedor.user.id]
+            );
+            await pedir(
+                `/articles/${articleId}/messages?buyerId=${comprador.user.id}`,
+                403,
+                autenticar(tercero)
+            );
+        });
         await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
             await pedir('/admin/stats', 401);
             await pedir('/admin/stats', 401, { headers: { Authorization: 'Bearer invalido' } });
