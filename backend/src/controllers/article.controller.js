@@ -177,7 +177,14 @@ export async function eliminarArticulo(req, res) {
 }
 
 export async function vendidoArticulo(req, res) {
-    const id = req.id;
-    await marcarVendido(id);
-    res.status(200).send();
+    const actualizado = await marcarVendido(req.id, req.buyerId);
+    if (!actualizado) {
+        return res.status(409).json({
+            error: {
+                code: 'ARTICLE_NOT_AVAILABLE',
+                message: 'El artículo ya no está disponible para marcarlo como vendido.'
+            }
+        });
+    }
+    return res.status(200).send();
 }

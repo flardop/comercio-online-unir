@@ -36,6 +36,14 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             const ampliacion = faseSql.replace(/^--[^\n]*\nUSE comercio_online;\s*/, '');
             assert.doesNotMatch(ampliacion, /\b(?:USE|CREATE\s+DATABASE|DROP\s+DATABASE)\b/i);
             await datos.query(ampliacion);
+            const fase3Sql = await readFile(
+    new URL('../../database/fase_3.sql', import.meta.url),
+    'utf8'
+);
+            assert.match(fase3Sql, /^--[^\n]*\nUSE comercio_online;/);
+            const ampliacionFase3 = fase3Sql.replace( /^--[^\n]*\nUSE comercio_online;\s*/,'');
+            assert.doesNotMatch(ampliacionFase3, /\b(?:USE|CREATE\s+DATABASE|DROP\s+DATABASE)\b/i);
+           await datos.query(ampliacionFase3);
         } finally { await datos.end(); }
 
         Object.assign(process.env, {
@@ -210,7 +218,85 @@ const idsElectronica = articulosElectronica.map(
             await pedir('/auth/me', 401, { headers: { Authorization: 'Bearer invalido' } });
             await pedir('/auth/login', 400, enviar({ email: 'incorrecto', password: 'x' }));
         });
-        await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
+            await t.test('solo el comprador de un artículo vendido puede valorarlo', async () => {
+                const [[article]] = await pool.query(`SELECT a.id, a.vendedor_id FROM articulos a JOIN usuarios seller ON seller.id = a.vendedor_id WHERE a.titulo = 'Lámpara de mesa'
+            AND seller.email = 'andres@correo.com' AND a.estado_publicacion = 'published' LIMIT 1`);
+                 const [[buyer]] = await pool.query(`SELECT id FROM usuarios WHERE email = 'lucia@correo.com' LIMIT 1`);
+                assert.ok(article, 'Debe existir la lámpara publicada de Andrés.');
+                assert.ok(buyer, 'Debe existir la cuenta de Lucía.');
+
+                const articleId = Number(article.id);
+                const sellerId = Number(article.vendedor_id);
+                const buyerId = Number(buyer.id);
+                const [mensaje] = await pool.execute(`INSERT INTO mensajes (articulo_id, comprador_id, vendedor_id, remitente_id, contenido) VALUES (?, ?, ?, ?, ?)`,
+        [articleId, buyerId, sellerId, buyerId, 'Mensaje de prueba para la venta.']);
+    try {
+        const sellerToken = sesionesPrueba.get('moderator').accessToken;
+        const buyerToken = sesionesPrueba.get('user').accessToken;
+        const otherToken = sesionesPrueba.get('admin').accessToken;
+        const venta = await fetch(`${url}/articles/${articleId}/sold`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${sellerToken}`
+            },
+            body: JSON.stringify({ buyerId })
+        });
+        assert.equal(venta.status, 200);
+        const compradorNoAutorizado = await fetch(`${url}/articles/${articleId}/ratings`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${otherToken}`
+                },
+                body: JSON.stringify({ score: 5 })
+            }
+        );
+        assert.equal(compradorNoAutorizado.status, 403);
+        const puntuacionInvalida = await pedir(`/articles/${articleId}/ratings`,
+            400,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${buyerToken}`
+                },
+                body: JSON.stringify({ score: 6 })
+            }
+        );
+        assert.equal(puntuacionInvalida.error.code, 'VALIDATION_ERROR');
+        await pedir(`/articles/${articleId}/ratings`, 201, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${buyerToken}`
+            },
+            body: JSON.stringify({ score: 5 })
+        });
+        await pedir(`/articles/${articleId}/ratings`, 409, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${buyerToken}`
+            },
+            body: JSON.stringify({ score: 4 })
+        });
+        const perfil = await pedir(`/users/${sellerId}`);
+        assert.equal(perfil.user.ratingAverage, 5);
+        assert.equal(perfil.user.ratingCount, 1);
+    } finally {
+        await pool.execute('DELETE FROM valoraciones WHERE articulo_id = ? AND comprador_id = ?',
+            [articleId, buyerId]
+        );
+        await pool.execute('DELETE FROM mensajes WHERE id = ?',
+            [mensaje.insertId]
+        );
+
+        await pool.execute(`UPDATE articulos SET estado_publicacion = 'published', comprador_id = NULL WHERE id = ?`, [articleId]);
+    }
+});
+            await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
             await pedir('/admin/stats', 401);
             await pedir('/admin/stats', 401, { headers: { Authorization: 'Bearer invalido' } });
             const opciones = rol => ({ headers: { Authorization: `Bearer ${sesionesPrueba.get(rol).accessToken}` } });
@@ -243,6 +329,16 @@ const idsElectronica = articulosElectronica.map(
             const actualizado = await pedir('/users/me', 200, {method: 'PATCH', headers: { 'Content-Type': 'application/json',Authorization: `Bearer ${registro.accessToken}`,},
         body: JSON.stringify(cambiosPerfil),
     });
+           assert.equal(actualizado.user.username, cambiosPerfil.username);
+           assert.equal(actualizado.user.bio, cambiosPerfil.bio);
+           assert.equal(actualizado.user.city, cambiosPerfil.city);
+           assert.equal(actualizado.user.avatarUrl, cambiosPerfil.avatarUrl);
+
+           const perfil = await pedir(`/users/${registro.user.id}`);
+           assert.equal(perfil.user.username, cambiosPerfil.username);
+           assert.equal(perfil.user.bio, cambiosPerfil.bio);
+           assert.equal(perfil.user.city, cambiosPerfil.city);
+           assert.equal(perfil.user.avatarUrl, cambiosPerfil.avatarUrl);
 
         await pedir('/auth/register', 409, enviar(nuevaCuenta));
         });
@@ -268,11 +364,19 @@ const idsElectronica = articulosElectronica.map(
             assert.equal(rechazo.accessToken, undefined);
         });
         await t.test('la imagen principal llega como lista de imágenes', async () => {
-          const [[artuculoPublicado]] = await pool.query( `SELECT id FROM articulos WHERE estado_publicacion = 'published' ORDER BY id LIMIT 1`);
-          assert.ok(artuculoPublicado, 'Debe haber al menos un articulo publicado.');
-          const idArticulo = Number(artuculoPublicado.id);
-            await pool.execute('UPDATE articulos SET imagen_url=? WHERE id=2', ['https://example.com/prueba.jpg']);
-            assert.deepEqual((await pedir('/articles/2')).article.images, [{ id: 2, url: 'https://example.com/prueba.jpg', sortOrder: 0 }]);
+          const [[articuloPublicado]] = await pool.query( `SELECT id FROM articulos WHERE estado_publicacion = 'published' ORDER BY id LIMIT 1`);
+          assert.ok(articuloPublicado, 'Debe haber al menos un articulo publicado.');
+          const idArticulo = Number(articuloPublicado.id);
+          const imagenPrueba = 'https://example.com/prueba.jpg';
+          await pool.execute('UPDATE articulos SET imagen_url = ? WHERE id = ?', [imagenPrueba, idArticulo]);
+          const respuesta = await pedir(`/articles/${idArticulo}`);
+          assert.deepEqual(respuesta.article.images, [
+            {
+              id: idArticulo,
+              url: imagenPrueba,
+              sortOrder: 0
+            }
+          ]);
         });
     } finally {
         if (servidor) await new Promise((resolve, reject) => servidor.close(error => error ? reject(error) : resolve()));

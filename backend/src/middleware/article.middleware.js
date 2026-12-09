@@ -98,23 +98,51 @@ export async function isOwner(req, res, next) {
     next();
 }
 
-
 export async function requireConversation(req, res, next) {
+  const buyerIdSchema = z.coerce.number().int().positive().safe();
+  const parsedBuyerId = buyerIdSchema.safeParse(req.body?.buyerId);
+if (!parsedBuyerId.success) {
+        return res.status(400).json({
+            error: {
+                code: 'VALIDATION_ERROR',
+                message: 'Datos inválidos',
+                details: [{
+                    field: 'buyerId',
+                    message: 'Debe ser un identificador entero positivo.'
+                }]
+            }
+        });
+      }
+      const buyerId = parsedBuyerId.data;
     const article = req.article;
-    const buyer = await obtenerUserPorId(req.body.buyerId);
+    const buyer = await obtenerUserPorId(buyerId);
     if (!buyer) {
         return res.status(404).json({
             error: { code: 'NOT_FOUND', message: 'Comprador no encontrado.' }
         });
     }
-
-    const exists = await existeConversacion(article, req.body.buyerId);
-    if (!exists) {
+    if (buyerId === article.ownerId) {
         return res.status(400).json({
-            error: { code: 'NOT_FOUND', message: 'No existe conversación entre el comprador y el vendedor para este artículo.', details: [{ field: 'buyerId', message: 'El comprador no ha iniciado conversación con el vendedor para este artículo.' }] }
+            error: {
+                code: 'VALIDATION_ERROR',
+                message: 'El vendedor no puede ser el comprador.'
+            }
         });
     }
+    const exists = await existeConversacion(article, buyerId);
 
-
-    next();
+    if (!exists) {
+        return res.status(400).json({
+            error: {
+                code: 'NOT_FOUND',
+                message: 'No existe conversación entre el comprador y el vendedor para este artículo.',
+                details: [{
+                    field: 'buyerId',
+                    message: 'El comprador no ha iniciado conversación con el vendedor para este artículo.'
+                }]
+            }
+        });
+    }
+    req.buyerId = buyerId;
+    return next();
 }
