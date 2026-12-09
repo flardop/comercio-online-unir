@@ -1,0 +1,31 @@
+.avisos {
+  position: relative;
+}
+
+.avisos summary {
+  cursor: pointer;
+  font-weight: 800;
+  list-style: none;
+}
+
+.avisos summary::-webkit-details-marker {
+  display: none;
+}
+
+.avisos ul {
+  position: absolute;
+  right: 0;
+  z-index: 5;
+  width: 280px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  list-style: none;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.avisos li + li {
+  margin-top: 8px;
+}

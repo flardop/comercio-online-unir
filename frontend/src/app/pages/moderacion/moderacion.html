@@ -38,6 +38,17 @@
         <p>{{ reporte.description }}</p>
         <p><strong>Motivo.</strong> {{ reporte.reason }}</p>
         <p class="meta">Lo reportó {{ reporte.reporterName }} el {{ fecha(reporte.createdAt) }}.</p>
+        @if (aviso()) {
+          <p class="empty" role="alert">{{ aviso() }}</p>
+        }
+        <div class="decisiones">
+          <button type="button" class="primary" [disabled]="guardando()" (click)="resolver(reporte.id, 'mantener')">
+            Mantener
+          </button>
+          <button type="button" class="outline" [disabled]="guardando()" (click)="resolver(reporte.id, 'retirar')">
+            Retirar
+          </button>
+        </div>
       </article>
     }
   </div>

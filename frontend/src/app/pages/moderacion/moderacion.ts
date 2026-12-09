@@ -23,6 +23,8 @@ export class Moderacion {
   protected readonly detalle = signal<ReportePendiente | null>(null);
   protected readonly cargandoDetalle = signal(false);
   protected readonly errorDetalle = signal<string | null>(null);
+  protected readonly guardando = signal(false);
+  protected readonly aviso = signal<string | null>(null);
 
   constructor() {
     void this.cargar();
@@ -63,8 +65,22 @@ export class Moderacion {
     return new Intl.NumberFormat('es', { style: 'currency', currency: 'EUR' }).format(valor);
   }
 
+  protected async resolver(id: number, action: 'mantener' | 'retirar'): Promise<void> {
+    this.guardando.set(true);
+    this.aviso.set(null);
+    try {
+      await this.moderacion.resolver(id, action);
+      this.detalle.set(null);
+      await this.cargar();
+    } catch (error) {
+      this.aviso.set(mensaje(error, 'No se ha podido guardar la decisión.'));
+    } finally {
+      this.guardando.set(false);
+    }
+  }
+
   private async cargar(): Promise<void> {
-    this.cargando.set(true);
+    if (this.pendientes().length === 0) this.cargando.set(true);
     this.error.set(null);
     try {
       const [pendientes, historial] = await Promise.all([
