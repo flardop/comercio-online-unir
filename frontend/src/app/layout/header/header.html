@@ -16,6 +16,16 @@
           }
           <a class="navBtn" routerLink="/explorar" routerLinkActive="selected">▦ Explorar</a>
 
+          <details class="avisos" (toggle)="alCambiarAvisos($event)">
+            <summary>Avisos@if (pendientes() > 0) { ({{ pendientes() }}) }</summary>
+            <ul>
+              @for (aviso of avisos(); track aviso.id) {
+                <li>{{ aviso.message }}</li>
+              } @empty {
+                <li>No tienes avisos.</li>
+              }
+            </ul>
+          </details>
           <span>{{ usuario.username }}</span>
 
           <button class="outline" type="button" (click)="salir()">Salir ↗</button>

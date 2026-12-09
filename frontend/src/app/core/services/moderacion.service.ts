@@ -28,6 +28,14 @@ export class ModeracionService {
     return respuesta.report;
   }
 
+  async resolver(id: number, action: 'mantener' | 'retirar'): Promise<void> {
+    await firstValueFrom(
+      this.http.post(`${this.apiUrl}/reports/${id}/resolve`, { action }, {
+        headers: this.auth.cabecerasAutorizacion(),
+      }),
+    );
+  }
+
   async historial(): Promise<DecisionModeracion[]> {
     const respuesta = await firstValueFrom(
       this.http.get<{ data: DecisionModeracion[] }>(`${this.apiUrl}/history`, {

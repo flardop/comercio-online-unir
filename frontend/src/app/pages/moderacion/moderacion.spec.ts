@@ -39,15 +39,17 @@ describe('Moderacion', () => {
   const pendientes = vi.fn();
   const detalle = vi.fn();
   const historial = vi.fn();
+  const resolver = vi.fn();
 
   beforeEach(() => {
     pendientes.mockReset().mockResolvedValue([PENDIENTE]);
     detalle.mockReset().mockResolvedValue(PENDIENTE);
     historial.mockReset().mockResolvedValue([DECISION]);
+    resolver.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'moderacion', component: Moderacion }]),
-        { provide: ModeracionService, useValue: { pendientes, detalle, historial } },
+        { provide: ModeracionService, useValue: { pendientes, detalle, historial, resolver } },
       ],
     });
   });
@@ -81,6 +83,23 @@ describe('Moderacion', () => {
     expect(raiz.textContent).toContain('Auriculares con estuche de carga.');
     expect(raiz.textContent).toContain('En revisión');
     expect(raiz.textContent).toContain('Lo reportó Lucía Fernández');
+    expect(raiz.textContent).toContain('Mantener');
+    expect(raiz.textContent).toContain('Retirar');
+  });
+
+  it('mantiene el artículo y vuelve a cargar la lista', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/moderacion', Moderacion);
+    await esperar(harness);
+    const raiz = harness.routeNativeElement as HTMLElement;
+    (raiz.querySelector('.reporteItem') as HTMLButtonElement).click();
+    await esperar(harness);
+
+    const mantener = [...raiz.querySelectorAll('button')].find((boton) => boton.textContent?.trim() === 'Mantener');
+    mantener?.click();
+    await esperar(harness);
+
+    expect(resolver).toHaveBeenCalledWith(4, 'mantener');
   });
 
   it('avisa cuando no hay reportes ni decisiones', async () => {
