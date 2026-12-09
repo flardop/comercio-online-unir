@@ -2,7 +2,34 @@
   <div class="panel">
     <span class="eyebrow">TU ESPACIO</span>
     <h1 class="sectionTitle">Tus artículos</h1>
-    <p>Aquí aparecerán los artículos que publiques, en cualquiera de sus estados.</p>
-    <a class="primary" routerLink="/explorar">Buscar artículos</a>
+    <p>Aquí aparecen tus artículos en cualquiera de sus estados.</p>
+
+    <app-estado-carga
+      [cargando]="cargando()"
+      [error]="error()"
+      [vacio]="!cargando() && !error() && articulos().length === 0"
+      mensajeVacio="Todavía no has creado ningún artículo."
+    />
+
+    @for (articulo of articulos(); track articulo.id) {
+      <div class="misArticulo">
+        <div>
+          <div class="itemName">{{ articulo.title }}</div>
+          <div class="meta">{{ articulo.city ?? 'Ubicación sin indicar' }}</div>
+        </div>
+        <div class="misArticuloDerecha">
+          <span class="price">{{ precio(articulo) }}</span>
+          <app-etiqueta-estado [estado]="articulo.status" />
+          @if (sePuedeEditar(articulo)) {
+            <a class="outline" [routerLink]="['/mis-articulos', articulo.id, 'editar']">Editar</a>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="acciones">
+      <a class="primary" routerLink="/mis-articulos/nuevo">Nuevo artículo</a>
+      <a class="outline" routerLink="/explorar">Buscar artículos</a>
+    </div>
   </div>
 </main>

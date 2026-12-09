@@ -5,6 +5,7 @@ import { Administracion } from './pages/administracion/administracion';
 import { Demo } from './pages/demo/demo';
 import { Explorar } from './pages/explorar/explorar';
 import { Ficha } from './pages/ficha/ficha';
+import { FormularioArticulo } from './pages/formulario-articulo/formulario-articulo';
 import { MisArticulos } from './pages/mis-articulos/mis-articulos';
 import { Moderacion } from './pages/moderacion/moderacion';
 import { Perfil } from './pages/perfil/perfil';
@@ -18,6 +19,8 @@ export const routes: Routes = [
   { path: 'registro', component: Registro, title: 'Crear cuenta — ChispApp' },
   { path: 'explorar', component: Explorar, title: 'Explorar — ChispApp' },
   { path: 'mis-articulos', component: MisArticulos, title: 'Tus artículos — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['user'] } },
+  { path: 'mis-articulos/nuevo', component: FormularioArticulo, title: 'Nuevo artículo — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['user'] } },
+  { path: 'mis-articulos/:id/editar', component: FormularioArticulo, title: 'Editar artículo — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['user'] } },
   { path: 'moderacion', component: Moderacion, title: 'Reportes — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['moderator' , 'admin'] } },
   { path: 'administracion', component: Administracion, title: 'Gestión — ChispApp', canActivate: [authGuard, roleGuard], data: { roles: ['admin'] } },
   { path: 'demo', component: Demo, title: 'Endpoints — ChispApp' },

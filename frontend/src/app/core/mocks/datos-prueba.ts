@@ -86,3 +86,16 @@ export const ARTICLES: Article[] = [
     city: 'Barcelona', lat: null, lng: null, createdAt: '2026-11-10T11:00:00.000Z', images: [],
   },
 ];
+
+/**
+ * DATOS FALSOS. El backend todavía no tiene GET /api/articles/mine, así que estos
+ * artículos no vienen de ninguna API: son un invento para probar «Mis artículos».
+ * Uno por cada estado. Anotado en el registro de huecos para el equipo.
+ */
+export const MIS_ARTICULOS_FALSOS: Article[] = [
+  { id: 901, ownerId: 6, title: 'FALSO · Bicicleta en borrador', price: 60, categoryId: 4, condition: 'good', status: 'draft', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-12-01T10:00:00.000Z', images: [] },
+  { id: 902, ownerId: 6, title: 'FALSO · Chaqueta de lana', price: 35, categoryId: 2, condition: 'like_new', status: 'published', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-12-01T09:00:00.000Z', images: [] },
+  { id: 903, ownerId: 6, title: 'FALSO · Lámpara de mesa', price: 18.5, categoryId: 1, condition: 'fair', status: 'in_review', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-30T09:00:00.000Z', images: [] },
+  { id: 904, ownerId: 6, title: 'FALSO · Libro de cocina', price: 8, categoryId: 5, condition: 'poor', status: 'removed', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-29T09:00:00.000Z', images: [] },
+  { id: 905, ownerId: 6, title: 'FALSO · Auriculares', price: 22, categoryId: 3, condition: 'good', status: 'sold', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-28T09:00:00.000Z', images: [] },
+];

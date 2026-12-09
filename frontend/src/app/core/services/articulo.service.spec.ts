@@ -2,6 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ARTICLES } from '../mocks/datos-prueba';
+import { ArticleInput } from '../models/article';
 import { ArticuloService } from './articulo.service';
 
 describe('ArticuloService', () => {
@@ -62,5 +63,114 @@ describe('ArticuloService', () => {
     const recibidos = [{ ...ARTICLES[0], id: 2 }, { ...ARTICLES[0], id: 7 }];
     peticion.flush({ data: recibidos, pagination: PAGINA.pagination });
     expect((await promesa).map((a) => a.id)).toEqual([2, 7]);
+  });
+
+  it('listarMios pide GET /api/articles/mine con el token y devuelve los artículos', async () => {
+    sessionStorage.setItem('chispapp_access_token', 'token-de-prueba');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const servicioConSesion = TestBed.inject(ArticuloService);
+    const httpConSesion = TestBed.inject(HttpTestingController);
+
+    const promesa = servicioConSesion.listarMios();
+    const peticion = httpConSesion.expectOne((p) => p.url === '/api/articles/mine');
+    expect(peticion.request.method).toBe('GET');
+    // 100 es el máximo que admite la API en una sola página.
+    expect(peticion.request.params.get('pageSize')).toBe('100');
+    expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    peticion.flush(PAGINA);
+    expect(await promesa).toEqual(PAGINA.data);
+
+    sessionStorage.removeItem('chispapp_access_token');
+  });
+
+  describe('con sesión iniciada', () => {
+    const DATOS: ArticleInput = {
+      title: 'FALSO · Mesa', description: 'Dato falso.', price: 40, categoryId: 1,
+      condition: 'good', city: 'Valencia', status: 'draft',
+    };
+    let servicioConSesion: ArticuloService;
+    let httpConSesion: HttpTestingController;
+
+    beforeEach(() => {
+      sessionStorage.setItem('chispapp_access_token', 'token-de-prueba');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+      servicioConSesion = TestBed.inject(ArticuloService);
+      httpConSesion = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => sessionStorage.removeItem('chispapp_access_token'));
+
+    // GET /api/articles/{id} solo devuelve artículos publicados, así que un borrador se busca dentro de mine.
+    it('obtenerMio busca el artículo por id dentro de GET /api/articles/mine', async () => {
+      const mios = [{ ...ARTICLES[0], id: 901, status: 'draft' as const }, { ...ARTICLES[0], id: 902 }];
+      const promesa = servicioConSesion.obtenerMio(901);
+      const peticion = httpConSesion.expectOne((p) => p.url === '/api/articles/mine');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+      peticion.flush({ data: mios, pagination: PAGINA.pagination });
+      expect(await promesa).toEqual(mios[0]);
+    });
+
+    it('obtenerMio falla si el artículo no está entre los míos', async () => {
+      const promesa = servicioConSesion.obtenerMio(999);
+      httpConSesion.expectOne((p) => p.url === '/api/articles/mine').flush(PAGINA);
+      const error = (await promesa.catch((e: unknown) => e)) as Error;
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toBe('Artículo no encontrado.');
+    });
+
+    it('crear con foto la envía en el campo images', async () => {
+      const foto = new File(['x'], 'foto.png', { type: 'image/png' });
+      const promesa = servicioConSesion.crear(DATOS, foto);
+      const peticion = httpConSesion.expectOne('/api/articles');
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo.get('images')).toBeInstanceOf(File);
+      expect((cuerpo.get('images') as File).name).toBe('foto.png');
+      peticion.flush({}, { status: 201, statusText: 'Created' });
+      await promesa;
+    });
+
+    it('crear sin foto no envía el campo images', async () => {
+      const promesa = servicioConSesion.crear(DATOS, null);
+      const peticion = httpConSesion.expectOne('/api/articles');
+      expect((peticion.request.body as FormData).has('images')).toBe(false);
+      peticion.flush({}, { status: 201, statusText: 'Created' });
+      await promesa;
+    });
+
+    it('editar con foto la envía en el campo images', async () => {
+      const foto = new File(['x'], 'nueva.jpg', { type: 'image/jpeg' });
+      const promesa = servicioConSesion.editar(901, DATOS, foto);
+      const peticion = httpConSesion.expectOne('/api/articles/901');
+      expect((peticion.request.body as FormData).get('images')).toBeInstanceOf(File);
+      peticion.flush({});
+      await promesa;
+    });
+
+    it('crear envía POST /api/articles como formulario con el token', async () => {
+      const promesa = servicioConSesion.crear(DATOS);
+      const peticion = httpConSesion.expectOne('/api/articles');
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+      const cuerpo = peticion.request.body as FormData;
+      expect(cuerpo).toBeInstanceOf(FormData);
+      expect(cuerpo.get('title')).toBe('FALSO · Mesa');
+      expect(cuerpo.get('price')).toBe('40');
+      expect(cuerpo.get('categoryId')).toBe('1');
+      expect(cuerpo.get('status')).toBe('draft');
+      peticion.flush({ article: ARTICLES[0] }, { status: 201, statusText: 'Created' });
+      await promesa;
+    });
+
+    it('editar envía PATCH /api/articles/{id} como formulario con el token', async () => {
+      const promesa = servicioConSesion.editar(901, DATOS);
+      const peticion = httpConSesion.expectOne('/api/articles/901');
+      expect(peticion.request.method).toBe('PATCH');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+      expect((peticion.request.body as FormData).get('city')).toBe('Valencia');
+      peticion.flush({});
+      await promesa;
+    });
   });
 });
