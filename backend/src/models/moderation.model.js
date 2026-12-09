@@ -76,3 +76,48 @@ export async function listarHistorial() {
         createdAt: row.creado_en
     }));
 }
+
+export async function resolverReporte(moderadorId, reporteId, accion, nota) {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const [reports] = await conn.execute(
+            `SELECT r.id, r.articulo_id, a.titulo, a.vendedor_id
+               FROM reportes r
+               JOIN articulos a ON a.id = r.articulo_id
+              WHERE r.id = ? AND r.estado = 'pendiente'
+              FOR UPDATE`,
+            [reporteId]
+        );
+        const reporte = reports[0];
+        if (!reporte) {
+            await conn.rollback();
+            return { error: { status: 404, code: 'NOT_FOUND', message: 'Reporte no encontrado.' } };
+        }
+        const estado = accion === 'retirar' ? 'removed' : 'published';
+        const mensaje = accion === 'retirar'
+            ? `Tu artículo «${reporte.titulo}» ha sido retirado.`
+            : `Tu artículo «${reporte.titulo}» sigue publicado.`;
+        await conn.execute(
+            'UPDATE articulos SET estado_publicacion = ? WHERE id = ?',
+            [estado, reporte.articulo_id]
+        );
+        await conn.execute("UPDATE reportes SET estado = 'resuelto' WHERE id = ?", [reporteId]);
+        await conn.execute(
+            `INSERT INTO historial_moderacion (articulo_id, moderador_id, accion, nota)
+             VALUES (?, ?, ?, ?)`,
+            [reporte.articulo_id, moderadorId, accion, nota || null]
+        );
+        await conn.execute(
+            'INSERT INTO notificaciones (usuario_id, reporte_id, mensaje) VALUES (?, ?, ?)',
+            [reporte.vendedor_id, reporteId, mensaje]
+        );
+        await conn.commit();
+        return { ok: true };
+    } catch (error) {
+        await conn.rollback();
+        throw error;
+    } finally {
+        conn.release();
+    }
+}
