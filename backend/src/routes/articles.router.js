@@ -3,11 +3,14 @@ import {obtenerTodosLosArticulos, obtenerArticuloPorId, eliminarArticulo, crearA
 import { validateArticleId, requireArticleOwnerOrAdmin, isOwner, articleExists, requireConversation } from "../middleware/article.middleware.js";
 import upload from "../middleware/images.middleware.js";
 import { requireAuth } from "../auth.js";
+import { enviarMensaje, obtenerHilo } from "../controllers/message.controller.js";
 
 const router = Router();
 
 
 router.get("/", obtenerTodosLosArticulos);
+router.get("/:id/messages", requireAuth, validateArticleId, obtenerHilo);
+router.post("/:id/messages", requireAuth, validateArticleId, enviarMensaje);
 router.get("/:id", validateArticleId, articleExists, obtenerArticuloPorId);
 router.delete("/:id", requireAuth, validateArticleId, articleExists, requireArticleOwnerOrAdmin, eliminarArticulo);
 router.patch("/:id", requireAuth, validateArticleId, articleExists, isOwner, upload.array("images", 1), actualizarArticulo);
