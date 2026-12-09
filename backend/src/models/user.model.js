@@ -8,15 +8,28 @@ function perfilPublico(row) {
     city: row.ciudad,
     avatarUrl: row.foto_perfil ?? null,
     bio: row.biografia ?? null,
-    ratingAverage: 0,
-    ratingCount: 0,
+    ratingAverage: Number(row.rating_average ?? 0),
+    ratingCount: Number(row.rating_count ?? 0)
   };
 }
 
 export async function obtenerPorId(id) {
     // Selección explícita: el perfil público no incluye email ni contraseña.
-    const [rows] = await pool.execute(`SELECT id, nombre_usuario, nombre_completo,
-        foto_perfil, biografia, ciudad FROM usuarios WHERE id = ? AND estado = 'activo'`, [id]);
+    const [rows] = await pool.execute(`SELECT u.id, u.nombre_usuario, u.nombre_completo, u.foto_perfil, u.biografia, u.ciudad,
+            COALESCE(
+                ( SELECT ROUND(AVG(v.puntuacion), 1)
+                      FROM valoraciones v
+                      JOIN articulos a ON a.id = v.articulo_id
+                     WHERE a.vendedor_id = u.id
+                ), 0) AS rating_average,
+            (SELECT COUNT(*)
+                  FROM valoraciones v
+                  JOIN articulos a ON a.id = v.articulo_id
+                 WHERE a.vendedor_id = u.id
+            ) AS rating_count
+         FROM usuarios u
+         WHERE u.id = ?
+           AND u.estado = 'activo'`, [id]);
   return rows[0] ? perfilPublico(rows[0]) : null;
 }
 

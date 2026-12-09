@@ -3,6 +3,7 @@ import {obtenerTodosLosArticulos, obtenerArticuloPorId, eliminarArticulo, crearA
 import { validateArticleId, requireArticleOwnerOrAdmin, isOwner, articleExists, requireConversation } from "../middleware/article.middleware.js";
 import upload from "../middleware/images.middleware.js";
 import { requireAuth } from "../auth.js";
+import ratingsRouter from './ratings.router.js';
 
 const router = Router();
 
@@ -13,5 +14,6 @@ router.delete("/:id", requireAuth, validateArticleId, articleExists, requireArti
 router.patch("/:id", requireAuth, validateArticleId, articleExists, isOwner, upload.array("images", 1), actualizarArticulo);
 router.post("/", requireAuth, upload.array("images", 1), crearArticulo);
 router.post("/:id/sold", requireAuth, validateArticleId, articleExists, isOwner, requireConversation, vendidoArticulo);
+router.use('/:id/ratings', ratingsRouter);
 
 export default router;
