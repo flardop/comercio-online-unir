@@ -10,8 +10,8 @@ const router = Router();
 router.get("/", obtenerTodosLosArticulos);
 router.get("/:id", validateArticleId, articleExists, obtenerArticuloPorId);
 router.delete("/:id", requireAuth, validateArticleId, articleExists, requireArticleOwnerOrAdmin, eliminarArticulo);
-router.patch("/:id", requireAuth, validateArticleId, articleExists, isOwner, upload.array("images", 6), actualizarArticulo);
-router.post("/", requireAuth, upload.array("images", 6), crearArticulo);
+router.patch("/:id", requireAuth, validateArticleId, articleExists, isOwner, upload.array("images", 1), actualizarArticulo);
+router.post("/", requireAuth, upload.array("images", 1), crearArticulo);
 router.post("/:id/sold", requireAuth, validateArticleId, articleExists, isOwner, requireConversation, vendidoArticulo);
 
 export default router;
