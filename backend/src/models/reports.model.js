@@ -15,7 +15,7 @@ export async function insertReport(reportData, reportedBy) {
 
 export async function getByTargetId(targetId) {
     const [rows] = await pool.query(
-        "SELECT * FROM reportes WHERE articulo_id = ?",
+        "SELECT * FROM reportes WHERE articulo_id = ? AND estado = 'pending'",
         [targetId]
     );
     return rows;

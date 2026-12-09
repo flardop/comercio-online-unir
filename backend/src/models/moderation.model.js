@@ -76,3 +76,43 @@ export async function listarHistorial() {
         createdAt: row.creado_en
     }));
 }
+
+export async function resolverReporte(reportId, articleId, actorId, decision, notes){
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const nuevoEstado = decision === 'keep' ? 'published' : 'removed';
+        
+        const motivo = notes?.trim() || (decision === 'keep' ? 'Reporte desestimado: el artículo se mantiene publicado.' : 'Artículo retirado por moderación.');
+
+        await connection.execute(
+            'UPDATE articulos SET estado_publicacion = ? WHERE id = ?',
+            [nuevoEstado, articleId]
+        );
+
+        await connection.execute(
+            'UPDATE reportes SET estado = ?, resuelto_en = NOW() WHERE id = ?',
+            ["resolved", reportId]
+        );
+
+        await connection.execute(
+            'INSERT INTO historial_moderacion (reporte_id, moderador_id, decision, motivo, creado_en) VALUES (?, ?, ?, ?, NOW())',
+            [reportId, actorId, nuevoEstado, motivo]
+        );
+
+        await connection.execute(
+            'INSERT INTO notificaciones (usuario_id, reporte_id, mensaje, leida, creado_en) VALUES ((SELECT reportante_id FROM reportes WHERE id = ?), ?, ?, 0, NOW())',
+            [reportId, reportId, motivo]
+        );
+
+        await connection.commit();
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+
+
+}

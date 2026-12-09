@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { listarHistorial, listarPendientes, obtenerPendiente, puedeModerar } from '../models/moderation.model.js';
+import { listarHistorial, listarPendientes, obtenerPendiente, puedeModerar, resolverReporte } from '../models/moderation.model.js';
 
 function denegado(res) {
     return res.status(403).json({
@@ -40,4 +40,11 @@ export async function detalle(req, res) {
 export async function historial(req, res) {
     if (!(await exigirModeracion(req, res))) return;
     res.json({ data: await listarHistorial() });
+}
+
+export async function resolver(req, res) {
+    await resolverReporte(req.reportId, req.articleId, req.auth.userId, req.body.decision, req.body.notes);
+    res.status(200).json({
+        report: "Reporte resuelto correctamente."
+    });
 }
