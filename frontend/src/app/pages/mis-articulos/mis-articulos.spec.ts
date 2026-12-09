@@ -53,6 +53,12 @@ describe('Mis artículos', () => {
     expect(enlaces).toContain('/mis-articulos/nuevo');
   });
 
+  it('ofrece ir a Mis compras', async () => {
+    const raiz = await abrir();
+    const enlaces = Array.from(raiz.querySelectorAll('a')).map((a) => a.getAttribute('href'));
+    expect(enlaces).toContain('/mis-compras');
+  });
+
   // La API responde 409 al editar un artículo que no está en borrador ni publicado.
   it('solo ofrece Editar en los artículos en borrador o publicados', async () => {
     const raiz = await abrir();

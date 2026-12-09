@@ -1,0 +1,33 @@
+<main class="container page">
+  <div class="panel">
+    <a class="outline" routerLink="/mis-compras">← Volver a mis compras</a>
+    <h1 class="sectionTitle">Valorar compra</h1>
+
+    @if (errorCarga()) {
+      <p role="alert" class="empty">{{ errorCarga() }}</p>
+    } @else if (compra(); as c) {
+      <p>Puntúa del 1 al 5: <strong>{{ c.article.title }}</strong></p>
+      <form [formGroup]="formulario" (ngSubmit)="enviar()">
+        <div class="field">
+          <span>Tu nota (1 = muy mala, 5 = muy buena)</span>
+          <div class="notas">
+            @for (nota of notas; track nota) {
+              <label>
+                <input type="radio" formControlName="nota" [value]="nota"> {{ nota }}
+              </label>
+            }
+          </div>
+        </div>
+        @if (formulario.controls.nota.touched && formulario.controls.nota.invalid) {
+          <p class="fieldError">Elige una nota de 1 a 5.</p>
+        }
+
+        @if (mensajeError()) {
+          <p role="alert" class="fieldError">{{ mensajeError() }}</p>
+        }
+
+        <button class="primary" type="submit" [disabled]="guardando()">Enviar valoración</button>
+      </form>
+    }
+  </div>
+</main>

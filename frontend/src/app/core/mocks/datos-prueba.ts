@@ -1,6 +1,7 @@
 import { Article } from '../models/article';
 import { Category } from '../models/category';
 import { PublicProfile } from '../models/public-profile';
+import { Purchase } from '../models/purchase';
 
 export const CATEGORIES: Category[] = [
   { id: 1, name: 'Hogar', slug: 'hogar', parentId: null, isActive: true },
@@ -98,4 +99,24 @@ export const MIS_ARTICULOS_FALSOS: Article[] = [
   { id: 903, ownerId: 6, title: 'FALSO · Lámpara de mesa', price: 18.5, categoryId: 1, condition: 'fair', status: 'in_review', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-30T09:00:00.000Z', images: [] },
   { id: 904, ownerId: 6, title: 'FALSO · Libro de cocina', price: 8, categoryId: 5, condition: 'poor', status: 'removed', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-29T09:00:00.000Z', images: [] },
   { id: 905, ownerId: 6, title: 'FALSO · Auriculares', price: 22, categoryId: 3, condition: 'good', status: 'sold', description: 'Dato falso.', city: 'Zaragoza', lat: null, lng: null, createdAt: '2026-11-28T09:00:00.000Z', images: [] },
+];
+
+/**
+ * DATOS FALSOS. El backend todavía no tiene un endpoint de compras ni deja abrir un
+ * artículo vendido al comprador, así que estas compras son un invento para probar
+ * «Mis compras» y el formulario de valorar. Anotado en el registro de huecos para el equipo.
+ */
+export const COMPRAS_FALSAS: Purchase[] = [
+  {
+    rating: null,
+    article: { id: 911, ownerId: 2, title: 'FALSO · Cámara instantánea', price: 45, categoryId: 3, condition: 'good', status: 'sold', description: 'Dato falso.', city: 'Valencia', lat: null, lng: null, createdAt: '2026-11-20T09:00:00.000Z', images: [] },
+  },
+  {
+    rating: 4,
+    article: { id: 912, ownerId: 3, title: 'FALSO · Mesa plegable', price: 30, categoryId: 1, condition: 'like_new', status: 'sold', description: 'Dato falso.', city: 'Bilbao', lat: null, lng: null, createdAt: '2026-11-18T09:00:00.000Z', images: [] },
+  },
+  {
+    rating: null,
+    article: { id: 913, ownerId: 2, title: 'FALSO · Zapatillas de montaña', price: 28.5, categoryId: 4, condition: 'fair', status: 'sold', description: 'Dato falso.', city: 'Valencia', lat: null, lng: null, createdAt: '2026-11-15T09:00:00.000Z', images: [] },
+  },
 ];
