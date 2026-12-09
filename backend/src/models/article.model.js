@@ -80,3 +80,49 @@ export async function obtenerPropios(vendedorId, filtros) {
         }
     };
 }
+
+export async function crear(ownerId, datos, imagenes) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const [result] = await connection.execute(
+            `INSERT INTO articulos
+               (vendedor_id, titulo, descripcion, precio, categoria_id, estado_conservacion, ciudad, latitud, longitud, estado_publicacion, imagen_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [ownerId, datos.title, datos.description, datos.price, datos.categoryId,
+             datos.condition, datos.city ?? null, datos.lat ?? null, datos.lng ?? null, datos.status, imagenes[0]?.url ?? null]
+        );
+
+        await connection.commit();
+        return await obtenerPorId(result.insertId);
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+
+}
+
+export async function actualizar(id, articulo) {
+    await pool.execute(
+        `UPDATE articulos
+            SET titulo = ?, descripcion = ?, precio = ?, categoria_id = ?,
+                estado_conservacion = ?, ciudad = ?, latitud = ?, longitud = ?,
+                estado_publicacion = ?, imagen_url = ?
+          WHERE id = ?`,
+        [articulo.title, articulo.description, articulo.price, articulo.categoryId,
+         articulo.condition, articulo.city ?? null, articulo.lat ?? null, articulo.lng ?? null,
+         articulo.status, articulo.images?.[0]?.url ?? null, id]
+    );
+    return obtenerPorId(id);
+}
+
+export async function eliminar(id) {
+    await pool.execute('UPDATE articulos SET estado_publicacion = "removed" WHERE id = ?', [id]);
+}
+
+export async function marcarVendido(id) {
+    await pool.execute('UPDATE articulos SET estado_publicacion = "sold" WHERE id = ?', [id]);
+}

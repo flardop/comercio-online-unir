@@ -12,6 +12,7 @@ app.use(express.json({ limit: '32kb' }));
 
 // Route configuration
 app.use("/api", apiRoutes);
+app.use("/articles-images", express.static("public/articles"));
 
 // 404 handler
 app.use((req, res, next) => {
@@ -39,5 +40,22 @@ app.use((err, _req, res, _next) => {
     error: { code: err.code || 'INTERNAL_ERROR', message: err.status ? err.message : 'Error interno del servidor.' }
   });
 });
+
+export function errorHandler(err, req, res, next) {
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({
+      error: { code: "PAYLOAD_TOO_LARGE", message: "Cada imagen debe pesar como máximo 5 MB." },
+    });
+  }
+  if (["INVALID_FILE_TYPE", "LIMIT_UNEXPECTED_FILE", "LIMIT_FILE_COUNT"].includes(err.code)) {
+    return res.status(400).json({
+      error: { code: "VALIDATION_ERROR", message: err.message },
+    });
+  }
+  console.error(err);
+  res.status(500).json({
+    error: { code: "INTERNAL_ERROR", message: "Error interno del servidor" },
+  });
+}
 
 export default app;

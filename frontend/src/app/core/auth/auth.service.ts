@@ -102,6 +102,11 @@ export class AuthService {
     }
   }
 
+  cabecerasAutorizacion(): HttpHeaders {
+    const token = this.accessTokenSignal();
+    return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
+  }
+
   logout(): void {
     this.accessTokenSignal.set(null);
     this.currentUserSignal.set(null);
