@@ -54,6 +54,12 @@ export async function obtenerPorId(id) {
     return rows[0] ? articuloPublico(rows[0]) : null;
 }
 
+/** El dueño edita sus borradores. La ficha pública sigue usando obtenerPorId. */
+export async function obtenerParaEdicion(id) {
+    const [rows] = await pool.execute(`SELECT ${campos} FROM articulos WHERE id = ?`, [id]);
+    return rows[0] ? articuloPublico(rows[0]) : null;
+}
+
 export async function obtenerPropios(vendedorId, filtros) {
     const [cuenta] = await pool.execute(
         'SELECT COUNT(*) AS total FROM articulos WHERE vendedor_id = ?',
@@ -116,7 +122,7 @@ export async function actualizar(id, articulo) {
          articulo.condition, articulo.city ?? null, articulo.lat ?? null, articulo.lng ?? null,
          articulo.status, articulo.images?.[0]?.url ?? null, id]
     );
-    return obtenerPorId(id);
+    return obtenerParaEdicion(id);
 }
 
 export async function eliminar(id) {

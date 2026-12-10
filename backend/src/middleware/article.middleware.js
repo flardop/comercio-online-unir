@@ -1,4 +1,4 @@
-import { obtenerPorId } from '../models/article.model.js';
+import { obtenerParaEdicion, obtenerPorId } from '../models/article.model.js';
 import { z } from 'zod';
 import { esAdmin } from '../models/role.model.js';
 import { obtenerPorId as obtenerUserPorId } from '../models/user.model.js';
@@ -44,6 +44,21 @@ export async function articleExists(req, res, next) {
     next();
 }
 
+/** Para editar o borrar: el artículo existe aunque siga en borrador. */
+export async function articleExistsForEdit(req, res, next) {
+    const article = await obtenerParaEdicion(req.id);
+    if (!article) {
+        return res.status(404).json({
+            error: {
+                code: 'NOT_FOUND',
+                message: 'Artículo no encontrado.',
+                details: [{ field: 'id', message: 'No existe un artículo con ese id.' }],
+            },
+        });
+    }
+    req.article = article;
+    next();
+}
 
 // Carga el artículo y comprueba que el usuario sea dueño o admin
 export async function requireArticleOwnerOrAdmin(req, res, next) {
