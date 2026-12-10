@@ -1,4 +1,5 @@
 import fs from 'fs/promises';
+import path from 'node:path';
 import { z } from 'zod';
 import { obtenerTodos, obtenerPorId, obtenerPropios, obtenerCompras, eliminar, crear, actualizar, marcarVendido } from '../models/article.model.js';
 
@@ -49,6 +50,18 @@ const actualizarArticuloSchema = z.object({
 
 async function borrarFicheros(files = []) {
     await Promise.allSettled(files.map(f => fs.unlink(f.path)));
+}
+
+async function borrarImagenPorUrl(url) {
+    if (!url) return;
+    let nombre;
+    try {
+        nombre = path.basename(new URL(url).pathname);
+    } catch {
+        return;
+    }
+    if (!nombre || nombre === '.' || nombre === '..') return;
+    await fs.unlink(path.join('public', 'articles', nombre)).catch(() => {});
 }
 
 export async function obtenerTodosLosArticulos(req, res) {
