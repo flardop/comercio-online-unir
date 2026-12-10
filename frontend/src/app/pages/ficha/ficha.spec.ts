@@ -403,6 +403,34 @@ describe('Ficha', () => {
     expect(raiz.querySelector('.vendedor')?.textContent).toContain('Vendedor no disponible');
   });
 
+  it('limpia el formulario de reporte al cambiar de articulo', async () => {
+    obtener.mockImplementation(
+      async (id: number) => ARTICLES.find((a) => a.id === id) ?? ARTICLES[0]
+    );
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/articulos/1', Ficha);
+    await esperar(harness);
+
+    const raiz = harness.routeNativeElement as HTMLElement;
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.trim() === 'Reportar');
+
+    boton!.click();
+    harness.detectChanges();
+
+    expect(raiz.querySelector('#motivoReporte')).not.toBeNull();
+
+    await harness.navigateByUrl('/articulos/3');
+    await esperar(harness);
+
+    expect(raiz.querySelector('#motivoReporte')).toBeNull();
+    expect(raiz.textContent).not.toContain('Tu reporte se ha enviado correctamente.');
+  });
   it('ignora una respuesta que llega tarde de un artículo anterior', async () => {
     let responderTarde: (a: Article) => void = () => {};
     obtener.mockReturnValueOnce(new Promise<Article>((resolve) => (responderTarde = resolve)));

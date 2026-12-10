@@ -50,7 +50,12 @@
           }
 
           @if (errorReporte() && !reporteAbierto()) {
-            <p class="note" role="alert">{{ errorReporte() }}</p>
+            <p class="note" role="alert">
+              {{ errorReporte() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
           }
 
           @if (reporteAbierto()) {
@@ -94,7 +99,12 @@
             </form>
           }
           @if (errorChatAcceso()) {
-            <p class="note" role="alert">{{ errorChatAcceso() }}</p>
+            <p class="note" role="alert">
+              {{ errorChatAcceso() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
           }
 
           @if (chatAbierto()) {

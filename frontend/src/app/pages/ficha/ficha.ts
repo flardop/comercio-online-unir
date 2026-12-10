@@ -92,6 +92,10 @@ export class Ficha {
     this.mensajes.set([]);
     this.errorMensajes.set(null);
     this.errorChatAcceso.set(null);
+    this.reporteAbierto.set(false);
+    this.motivoReporte.set('');
+    this.errorReporte.set(null);
+    this.exitoReporte.set(false);
     if (!Number.isInteger(id) || id <= 0) {
       this.estado.set(NO_ENCONTRADO);
       return;
