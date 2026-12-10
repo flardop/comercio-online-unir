@@ -33,6 +33,12 @@
               Marcar como vendido
             </button>
           }
+
+          @if (articulo.status !== 'draft') {
+            <button type="button" class="outline" (click)="abrirMensajes(articulo.id)">
+              {{ articuloChat() === articulo.id ? 'Cerrar mensajes' : 'Mensajes' }}
+            </button>
+          }
         </div>
 
         @if (articuloVenta() === articulo.id) {
@@ -86,6 +92,42 @@
             >
               Cancelar
             </button>
+          </section>
+        }
+
+        @if (articuloChat() === articulo.id) {
+          <section class="formularioVenta" aria-label="Mensajes del artículo">
+            @if (cargandoCompradores()) {
+              <p>Cargando conversaciones...</p>
+            } @else if (compradores().length === 0) {
+              <p role="alert">{{ errorMensajes() }}</p>
+            } @else {
+              @if (compradores().length === 1) {
+                <p>Conversación con <strong>{{ compradores()[0].buyerName }}</strong></p>
+              } @else {
+                <label [for]="'compradorChat-' + articulo.id">Conversación con</label>
+                <select
+                  [id]="'compradorChat-' + articulo.id"
+                  [disabled]="enviandoMensaje()"
+                  (change)="cambiarCompradorChat($event)"
+                >
+                  @for (comprador of compradores(); track comprador.buyerId) {
+                    <option [value]="comprador.buyerId" [selected]="comprador.buyerId === compradorChatId()">
+                      {{ comprador.buyerName }}
+                    </option>
+                  }
+                </select>
+              }
+              <app-conversacion
+                [mensajes]="mensajes()"
+                [usuarioActualId]="usuarioId()"
+                [titulo]="'Conversación sobre ' + articulo.title"
+                [cargando]="cargandoMensajes()"
+                [enviando]="enviandoMensaje()"
+                [error]="errorMensajes()"
+                (enviar)="enviarMensajeChat($event)"
+              />
+            }
           </section>
         }
       </div>

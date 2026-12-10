@@ -13,7 +13,7 @@ const router = Router();
 router.get("/mine", requireAuth, obtenerArticulosPropios);
 router.get("/purchases", requireAuth, obtenerComprasUsuario);
 router.get("/", obtenerTodosLosArticulos);
-router.get("/:id/buyers", requireAuth, validateArticleId, articleExists, isOwner, obtenerCompradoresArticulo);
+router.get("/:id/buyers", requireAuth, validateArticleId, articleExistsForEdit, isOwner, obtenerCompradoresArticulo);
 router.get("/:id/messages", requireAuth, validateArticleId, obtenerHilo);
 router.post("/:id/messages", requireAuth, validateArticleId, enviarMensaje);
 router.get("/:id", validateArticleId, articleExists, obtenerArticuloPorId);

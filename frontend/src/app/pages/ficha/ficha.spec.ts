@@ -26,6 +26,7 @@ describe('Ficha', () => {
   const crearReporte = vi.fn();
   const listarMensajes = vi.fn();
   const enviarMensaje = vi.fn();
+  const listarCompradores = vi.fn();
 
   const usuarioActual = signal({
     id: 7,
@@ -41,7 +42,9 @@ describe('Ficha', () => {
     crearReporte.mockReset();
     listarMensajes.mockReset();
     enviarMensaje.mockReset();
+    listarCompradores.mockReset();
     listarMensajes.mockResolvedValue([]);
+    listarCompradores.mockResolvedValue([]);
     usuarioActual.set({
       id: 7,
       email: 'usuario@ejemplo.com',
@@ -55,7 +58,7 @@ describe('Ficha', () => {
         { provide: AuthService, useValue: { currentUser: usuarioActual } },
         { provide: ReporteService, useValue: { crear: crearReporte } },
         { provide: MensajeriaService, useValue: { listar: listarMensajes, enviar: enviarMensaje } },
-        { provide: ArticuloService, useValue: { obtener } },
+        { provide: ArticuloService, useValue: { obtener, listarCompradores } },
         { provide: CategoriaService, useValue: { listar: async () => CATEGORIES } },
         { provide: UsuarioService, useValue: { obtener: obtenerUsuario } },
       ],
@@ -190,9 +193,24 @@ describe('Ficha', () => {
     );
   });
 
-  it('no permite contactar con un articulo propio', async () => {
+  it('el vendedor abre el hilo de quien le ha escrito y puede contestar', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
     obtenerUsuario.mockResolvedValue(USERS[0]);
+    listarCompradores.mockResolvedValue([{ buyerId: 9, buyerName: 'Ana García' }]);
+    listarMensajes.mockResolvedValue([
+      {
+        id: 31,
+        remitenteId: 9,
+        contenido: 'Sigue disponible',
+        creadoEn: '2026-12-10T10:00:00.000Z',
+      },
+    ]);
+    enviarMensaje.mockResolvedValue({
+      id: 32,
+      remitenteId: ARTICLES[0].ownerId,
+      contenido: 'Sí, está disponible',
+      creadoEn: '2026-12-10T10:02:00.000Z',
+    });
 
     usuarioActual.set({
       id: ARTICLES[0].ownerId,
@@ -206,12 +224,53 @@ describe('Ficha', () => {
 
     const boton = Array.from(
       raiz.querySelectorAll<HTMLButtonElement>('.detail button')
-    ).find((elemento) => elemento.textContent?.includes('Contactar'));
+    ).find((elemento) => elemento.textContent?.includes('Mensajes'));
 
     expect(boton).toBeDefined();
-    expect(boton!.disabled).toBe(true);
+    expect(boton!.disabled).toBe(false);
+    boton!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(listarCompradores).toHaveBeenCalledWith(ARTICLES[0].id);
+    expect(listarMensajes).toHaveBeenCalledWith(ARTICLES[0].id, 9);
+    expect(raiz.textContent).toContain('Ana García');
+    expect(raiz.textContent).toContain('Sigue disponible');
+
+    const campo = raiz.querySelector('app-conversacion textarea') as HTMLTextAreaElement;
+    campo.value = 'Sí, está disponible';
+    campo.dispatchEvent(new Event('input'));
+    TestBed.tick();
+    (raiz.querySelector('app-conversacion form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(enviarMensaje).toHaveBeenCalledWith(ARTICLES[0].id, 'Sí, está disponible', 9);
+  });
+
+  it('avisa al vendedor si nadie le ha escrito', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+    usuarioActual.set({
+      id: ARTICLES[0].ownerId,
+      email: 'vendedor@ejemplo.com',
+      username: 'vendedor',
+      name: 'Vendedor',
+      role: 'user',
+    });
+
+    const raiz = await abrir();
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.includes('Mensajes'));
+    boton!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(raiz.textContent).toContain('Nadie te ha escrito sobre este artículo.');
     expect(raiz.querySelector('app-conversacion')).toBeNull();
-    expect(listarMensajes).not.toHaveBeenCalled();
   });
   it('envia un mensaje desde el chat y muestra la respuesta guardada', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
