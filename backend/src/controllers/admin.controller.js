@@ -131,7 +131,7 @@ export async function borrarCategoria(req, res) {
         });
     }
 
-    const resultado = await eliminarCategoriaModelo(id);
+    const resultado = await eliminarCategoriaModel(id);
 
     if (resultado.error) {
         return responderError(res, resultado.error);
