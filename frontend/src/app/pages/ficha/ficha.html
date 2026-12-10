@@ -38,7 +38,7 @@
             </div>
           }
           <div class="flex">
-            <button class="primary" type="button" (click)="abrirChat()" [disabled]="estado().article?.ownerId === usuarioActual()?.id">{{ chatAbierto() ? "Cerrar chat" : "Contactar" }}</button>
+            <button class="primary" type="button" (click)="abrirChat()">{{ chatAbierto() ? "Cerrar chat" : (esDueno() ? "Mensajes" : "Contactar") }}</button>
             <button class="secondary" type="button" disabled title="Disponible próximamente">♡ Favoritos</button>
             <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
               Reportar
@@ -108,7 +108,22 @@
           }
 
           @if (chatAbierto()) {
+            @if (esDueno() && compradoresChat().length > 0) {
+              <label class="note">
+                Conversación con
+                @if (compradoresChat().length === 1) {
+                  <strong>{{ compradoresChat()[0].buyerName }}</strong>
+                } @else {
+                  <select [disabled]="enviandoMensaje()" (change)="cambiarComprador($event)">
+                    @for (comprador of compradoresChat(); track comprador.buyerId) {
+                      <option [value]="comprador.buyerId" [selected]="comprador.buyerId === compradorChatId()">{{ comprador.buyerName }}</option>
+                    }
+                  </select>
+                }
+              </label>
+            }
             @if (usuarioActual(); as usuario) {
+              @if (!esDueno() || compradoresChat().length > 0) {
               <app-conversacion
                 [mensajes]="mensajes()"
                 [usuarioActualId]="usuario.id"
@@ -118,6 +133,7 @@
                 [error]="errorMensajes()"
                 (enviar)="enviarMensajeChat($event)"
               />
+              }
             }
           }
           <p class="note" style="margin-top: 22px">📍 Ubicación aproximada: {{ f.ciudad }}. El mapa será opcional en la versión final.</p>

@@ -54,6 +54,8 @@ export class Ficha {
   private readonly componenteConversacion = viewChild(Conversacion);
 
   protected readonly chatAbierto = signal(false);
+  protected readonly compradoresChat = signal<{ buyerId: number; buyerName: string }[]>([]);
+  protected readonly compradorChatId = signal<number | null>(null);
   protected readonly mensajes = signal<MensajeVista[]>([]);
   protected readonly cargandoMensajes = signal(false);
   protected readonly enviandoMensaje = signal(false);
@@ -89,6 +91,8 @@ export class Ficha {
     const peticion = ++this.ultimaPeticion;
     this.fotoFallida.set(false);
     this.chatAbierto.set(false);
+    this.compradoresChat.set([]);
+    this.compradorChatId.set(null);
     this.mensajes.set([]);
     this.errorMensajes.set(null);
     this.errorChatAcceso.set(null);
@@ -158,6 +162,12 @@ export class Ficha {
     };
   });
 
+  protected esDueno(): boolean {
+    const article = this.estado().article;
+    const usuario = this.usuarioActual();
+    return article !== null && usuario !== null && usuario.id === article.ownerId;
+  }
+
   protected async abrirChat(): Promise<void> {
     this.errorChatAcceso.set(null);
 
@@ -171,11 +181,6 @@ export class Ficha {
       return;
     }
 
-    if (usuario.id === article.ownerId) {
-      this.errorChatAcceso.set('No puedes contactar contigo mismo.');
-      return;
-    }
-
     if (this.chatAbierto()) {
       if (this.enviandoMensaje()) return;
       this.chatAbierto.set(false);
@@ -186,11 +191,28 @@ export class Ficha {
     this.cargandoMensajes.set(true);
     this.errorMensajes.set(null);
     this.mensajes.set([]);
+    this.compradoresChat.set([]);
+    this.compradorChatId.set(null);
 
     const peticion = this.ultimaPeticion;
+    let buyerId: number | undefined;
 
     try {
-      const mensajes = await this.mensajeria.listar(article.id);
+      if (usuario.id === article.ownerId) {
+        const compradores = await this.articulos.listarCompradores(article.id);
+        if (peticion !== this.ultimaPeticion || !this.chatAbierto()) return;
+        this.compradoresChat.set(compradores);
+        if (compradores.length === 0) {
+          this.errorChatAcceso.set('Nadie te ha escrito sobre este artículo.');
+          return;
+        }
+        buyerId = compradores[0].buyerId;
+        this.compradorChatId.set(buyerId);
+      }
+
+      const mensajes = buyerId === undefined
+        ? await this.mensajeria.listar(article.id)
+        : await this.mensajeria.listar(article.id, buyerId);
 
       if (peticion !== this.ultimaPeticion || !this.chatAbierto()) return;
 
@@ -208,13 +230,38 @@ export class Ficha {
     }
   }
 
+  protected async cambiarComprador(evento: Event): Promise<void> {
+    const buyerId = Number((evento.target as HTMLSelectElement).value);
+    const article = this.estado().article;
+    if (!article || !Number.isInteger(buyerId) || buyerId <= 0 || this.enviandoMensaje()) return;
+
+    this.compradorChatId.set(buyerId);
+    this.cargandoMensajes.set(true);
+    this.errorMensajes.set(null);
+    this.mensajes.set([]);
+    const peticion = this.ultimaPeticion;
+
+    try {
+      const mensajes = await this.mensajeria.listar(article.id, buyerId);
+      if (peticion !== this.ultimaPeticion || !this.chatAbierto()) return;
+      this.mensajes.set(mensajes);
+    } catch {
+      if (peticion !== this.ultimaPeticion || !this.chatAbierto()) return;
+      this.errorMensajes.set('No se pudieron cargar los mensajes. Puedes intentar enviar uno nuevo.');
+    } finally {
+      if (peticion === this.ultimaPeticion) this.cargandoMensajes.set(false);
+    }
+  }
+
   protected async enviarMensajeChat(contenido: string): Promise<void> {
     if (this.enviandoMensaje() || !this.chatAbierto()) return;
 
     const article = this.estado().article;
     const usuario = this.usuarioActual();
 
-    if (!article || !usuario || usuario.id === article.ownerId) return;
+    if (!article || !usuario) return;
+    const buyerId = usuario.id === article.ownerId ? this.compradorChatId() ?? undefined : undefined;
+    if (usuario.id === article.ownerId && buyerId === undefined) return;
 
     this.enviandoMensaje.set(true);
     this.errorMensajes.set(null);
@@ -222,7 +269,9 @@ export class Ficha {
     const peticion = this.ultimaPeticion;
 
     try {
-      const mensaje = await this.mensajeria.enviar(article.id, contenido);
+      const mensaje = buyerId === undefined
+        ? await this.mensajeria.enviar(article.id, contenido)
+        : await this.mensajeria.enviar(article.id, contenido, buyerId);
 
       if (peticion !== this.ultimaPeticion || !this.chatAbierto()) return;
 
