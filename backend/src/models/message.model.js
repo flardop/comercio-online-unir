@@ -67,3 +67,23 @@ export async function guardarMensaje(articleId, buyerId, sellerId, senderId, con
     );
     return mensajeDeFila(rows[0]);
 }
+/** Lista los compradores que han iniciado una conversación sobre un artículo. */
+export async function listarCompradoresArticulo(articleId, sellerId) {
+    const [rows] = await pool.execute(
+        `SELECT DISTINCT
+            m.comprador_id AS buyerId,
+            COALESCE(u.nombre_completo, u.nombre_usuario) AS buyerName
+         FROM mensajes m
+         INNER JOIN usuarios u ON u.id = m.comprador_id
+         WHERE m.articulo_id = ?
+           AND m.vendedor_id = ?
+           AND u.estado = 'activo'
+         ORDER BY 2 ASC`,
+        [articleId, sellerId]
+    );
+
+    return rows.map((row) => ({
+        buyerId: Number(row.buyerId),
+        buyerName: row.buyerName
+    }));
+}
