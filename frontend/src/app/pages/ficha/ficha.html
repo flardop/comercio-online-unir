@@ -38,7 +38,7 @@
             </div>
           }
           <div class="flex">
-            <button class="primary" type="button" disabled title="Disponible próximamente">💬 Contactar</button>
+            <button class="primary" type="button" (click)="abrirChat()" [disabled]="estado().article?.ownerId === usuarioActual()?.id">{{ chatAbierto() ? "Cerrar chat" : "Contactar" }}</button>
             <button class="secondary" type="button" disabled title="Disponible próximamente">♡ Favoritos</button>
             <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
               Reportar
@@ -92,6 +92,23 @@
                 </button>
               </div>
             </form>
+          }
+          @if (errorChatAcceso()) {
+            <p class="note" role="alert">{{ errorChatAcceso() }}</p>
+          }
+
+          @if (chatAbierto()) {
+            @if (usuarioActual(); as usuario) {
+              <app-conversacion
+                [mensajes]="mensajes()"
+                [usuarioActualId]="usuario.id"
+                [titulo]="'Conversación sobre ' + f.titulo"
+                [cargando]="cargandoMensajes()"
+                [enviando]="enviandoMensaje()"
+                [error]="errorMensajes()"
+                (enviar)="enviarMensajeChat($event)"
+              />
+            }
           }
           <p class="note" style="margin-top: 22px">📍 Ubicación aproximada: {{ f.ciudad }}. El mapa será opcional en la versión final.</p>
         </div>
