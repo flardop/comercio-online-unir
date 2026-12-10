@@ -1,5 +1,5 @@
 import { Router } from "express";
-import {obtenerTodosLosArticulos, obtenerArticuloPorId, eliminarArticulo, crearArticulo, actualizarArticulo, vendidoArticulo} from "../controllers/article.controller.js";
+import { obtenerTodosLosArticulos, obtenerArticuloPorId, obtenerArticulosPropios, eliminarArticulo, crearArticulo, actualizarArticulo, vendidoArticulo } from "../controllers/article.controller.js";
 import { validateArticleId, requireArticleOwnerOrAdmin, isOwner, articleExists, requireConversation } from "../middleware/article.middleware.js";
 import upload from "../middleware/images.middleware.js";
 import { requireAuth } from "../auth.js";
@@ -8,6 +8,7 @@ import ratingsRouter from './ratings.router.js';
 const router = Router();
 
 
+router.get("/mine", requireAuth, obtenerArticulosPropios);
 router.get("/", obtenerTodosLosArticulos);
 router.get("/:id", validateArticleId, articleExists, obtenerArticuloPorId);
 router.delete("/:id", requireAuth, validateArticleId, articleExists, requireArticleOwnerOrAdmin, eliminarArticulo);

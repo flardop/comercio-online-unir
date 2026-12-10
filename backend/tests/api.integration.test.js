@@ -296,7 +296,28 @@ const idsElectronica = articulosElectronica.map(
         await pool.execute(`UPDATE articulos SET estado_publicacion = 'published', comprador_id = NULL WHERE id = ?`, [articleId]);
     }
 });
-            await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
+        await t.test('mis artículos requiere sesión y devuelve solo los del usuario, incluidos borradores', async () => {
+            await pedir('/articles/mine', 401);
+            const acceso = await pedir('/auth/login', 200, enviar({ email: 'lucia@correo.com', password: 'Usuario2026!' }));
+            const opciones = { headers: { Authorization: `Bearer ${acceso.accessToken}` } };
+            const [propios] = await pool.execute('SELECT id, estado_publicacion FROM articulos WHERE vendedor_id = ? ORDER BY id', [acceso.user.id]);
+            assert.ok(propios.length > 0);
+            const articuloPrueba = propios[0];
+            await pool.execute("UPDATE articulos SET estado_publicacion='draft' WHERE id=?", [articuloPrueba.id]);
+            try {
+                const listado = await pedir('/articles/mine', 200, opciones);
+                assert.deepEqual(listado.pagination, {
+                    page: 1, pageSize: 20, total: propios.length, totalPages: Math.ceil(propios.length / 20)
+                });
+                assert.deepEqual(listado.data.map(a => a.id).sort((a, b) => a - b), propios.map(a => a.id));
+                assert.ok(listado.data.every(a => a.ownerId === acceso.user.id));
+                assert.ok(listado.data.some(a => a.status === 'draft'));
+                assert.equal((await pedir('/articles/mine?pageSize=1', 200, opciones)).data.length, 1);
+            } finally {
+                await pool.execute('UPDATE articulos SET estado_publicacion=? WHERE id=?', [articuloPrueba.estado_publicacion, articuloPrueba.id]);
+            }
+        });
+        await t.test('las estadísticas solo las ve un administrador activo con su rol actual', async () => {
             await pedir('/admin/stats', 401);
             await pedir('/admin/stats', 401, { headers: { Authorization: 'Bearer invalido' } });
             const opciones = rol => ({ headers: { Authorization: `Bearer ${sesionesPrueba.get(rol).accessToken}` } });

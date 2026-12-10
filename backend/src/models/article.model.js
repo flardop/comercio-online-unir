@@ -54,6 +54,33 @@ export async function obtenerPorId(id) {
     return rows[0] ? articuloPublico(rows[0]) : null;
 }
 
+export async function obtenerPropios(vendedorId, filtros) {
+    const [cuenta] = await pool.execute(
+        'SELECT COUNT(*) AS total FROM articulos WHERE vendedor_id = ?',
+        [vendedorId]
+    );
+    const total = Number(cuenta[0].total);
+    const ordenes = {
+        recent: 'creado_en DESC, id DESC',
+        price_asc: 'precio ASC, id ASC',
+        price_desc: 'precio DESC, id DESC'
+    };
+    const offset = (filtros.page - 1) * filtros.pageSize;
+    const [rows] = await pool.execute(
+        `SELECT ${campos} FROM articulos WHERE vendedor_id = ? ORDER BY ${ordenes[filtros.sort]} LIMIT ${filtros.pageSize} OFFSET ${offset}`,
+        [vendedorId]
+    );
+    return {
+        data: rows.map(articuloPublico),
+        pagination: {
+            page: filtros.page,
+            pageSize: filtros.pageSize,
+            total,
+            totalPages: Math.ceil(total / filtros.pageSize)
+        }
+    };
+}
+
 export async function crear(ownerId, datos, imagenes) {
     const connection = await pool.getConnection();
     try {
