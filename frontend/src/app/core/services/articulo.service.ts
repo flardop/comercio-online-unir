@@ -11,7 +11,7 @@ export class ArticuloService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly apiUrl = '/api/articles';
-  // DATOS FALSOS (copia, para no cambiar los de prueba): ver listarCompras y valorar.
+  // Datos simulados utilizados solo por valorar, pendiente de conectar a la API.
   private readonly comprasFalsas: Purchase[] = COMPRAS_FALSAS.map((c) => ({ ...c }));
 
   /** GET /api/articles: devuelve los artículos y los datos de paginación. */
@@ -78,12 +78,16 @@ export class ArticuloService {
     return formulario;
   }
 
-  /**
-   * DATOS FALSOS. Todavía no existe un endpoint de compras en el backend.
-   * Cuando exista (por ejemplo GET /api/articles/purchases), solo hay que cambiar este método.
-   */
+  /** GET /api/articles/purchases: devuelve las compras reales del usuario autenticado. */
   async listarCompras(): Promise<Purchase[]> {
-    return this.comprasFalsas.map((c) => ({ ...c }));
+    const headers = this.auth.cabecerasAutorizacion();
+    const respuesta = await firstValueFrom(
+      this.http.get<{ data: Purchase[] }>(
+        `${this.apiUrl}/purchases`,
+        { headers }
+      )
+    );
+    return respuesta.data;
   }
 
   /**

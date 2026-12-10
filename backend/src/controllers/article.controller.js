@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import { z } from 'zod';
-import { obtenerTodos, obtenerPorId, obtenerPropios, eliminar, crear, actualizar, marcarVendido } from '../models/article.model.js';
+import { obtenerTodos, obtenerPorId, obtenerPropios, obtenerCompras, eliminar, crear, actualizar, marcarVendido } from '../models/article.model.js';
 
 const filtrosSchema = z.object({
     q: z.string().trim().max(200).optional(),
@@ -63,6 +63,11 @@ export async function obtenerArticuloPorId(req, res) {
     res.json({ article });
 }
 
+/** Consulta las compras del usuario autenticado. */
+export async function obtenerComprasUsuario(req, res) {
+    const data = await obtenerCompras(req.auth.userId);
+    return res.json({ data });
+}
 export async function obtenerArticulosPropios(req, res) {
     const filtros = filtrosPropiosSchema.parse(req.query);
     res.json(await obtenerPropios(req.auth.userId, filtros));

@@ -127,3 +127,28 @@ export async function marcarVendido(id, buyerId) {
     const [result] = await pool.execute(`UPDATE articulos SET estado_publicacion = 'sold', comprador_id = ? WHERE id = ? AND estado_publicacion = 'published'`, [buyerId, id]);
     return result.affectedRows === 1;
 }
+
+/** Devuelve los articulos comprados por un usuario y su valoracion. */
+export async function obtenerCompras(compradorId) {
+    const [rows] = await pool.execute(
+        `SELECT
+            a.id, a.vendedor_id, a.categoria_id, a.titulo,
+            a.descripcion, a.precio, a.estado_conservacion,
+            a.estado_publicacion, a.ciudad, a.latitud,
+            a.longitud, a.imagen_url, a.creado_en,
+            v.puntuacion AS rating
+         FROM articulos a
+         LEFT JOIN valoraciones v
+           ON v.articulo_id = a.id
+          AND v.comprador_id = ?
+         WHERE a.comprador_id = ?
+           AND a.estado_publicacion = 'sold'
+         ORDER BY a.creado_en DESC, a.id DESC`,
+        [compradorId, compradorId]
+    );
+
+    return rows.map((row) => ({
+        article: articuloPublico(row),
+        rating: row.rating === null ? null : Number(row.rating)
+    }));
+}

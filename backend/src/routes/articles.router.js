@@ -1,6 +1,6 @@
 import { obtenerCompradoresArticulo } from '../controllers/buyers.controller.js';
 import { Router } from "express";
-import { obtenerTodosLosArticulos, obtenerArticuloPorId, obtenerArticulosPropios, eliminarArticulo, crearArticulo, actualizarArticulo, vendidoArticulo } from "../controllers/article.controller.js";
+import { obtenerTodosLosArticulos, obtenerArticuloPorId, obtenerArticulosPropios, obtenerComprasUsuario, eliminarArticulo, crearArticulo, actualizarArticulo, vendidoArticulo } from "../controllers/article.controller.js";
 import { validateArticleId, requireArticleOwnerOrAdmin, isOwner, articleExists, requireConversation } from "../middleware/article.middleware.js";
 import upload from "../middleware/images.middleware.js";
 import { requireAuth } from "../auth.js";
@@ -11,6 +11,7 @@ const router = Router();
 
 
 router.get("/mine", requireAuth, obtenerArticulosPropios);
+router.get("/purchases", requireAuth, obtenerComprasUsuario);
 router.get("/", obtenerTodosLosArticulos);
 router.get("/:id/buyers", requireAuth, validateArticleId, articleExists, isOwner, obtenerCompradoresArticulo);
 router.get("/:id/messages", requireAuth, validateArticleId, obtenerHilo);
