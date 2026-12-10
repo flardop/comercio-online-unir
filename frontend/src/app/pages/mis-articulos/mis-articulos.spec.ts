@@ -1,7 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
 import { MIS_ARTICULOS_FALSOS } from '../../core/mocks/datos-prueba';
 import { ArticuloService } from '../../core/services/articulo.service';
+import { MensajeriaService } from '../../core/services/mensajeria.service';
 import { MisArticulos } from './mis-articulos';
 
 /** Deja que terminen las promesas pendientes y repinta la pantalla. */
@@ -15,6 +18,8 @@ describe('Mis artículos', () => {
   const listarMios = vi.fn();
   const listarCompradores = vi.fn();
   const marcarVendido = vi.fn();
+  const listarMensajes = vi.fn();
+  const enviarMensaje = vi.fn();
 
   beforeEach(() => {
     listarMios.mockReset().mockResolvedValue(MIS_ARTICULOS_FALSOS);
@@ -22,8 +27,20 @@ describe('Mis artículos', () => {
       { buyerId: 7, buyerName: 'Ana García' },
     ]);
     marcarVendido.mockReset().mockResolvedValue(undefined);
+    listarMensajes.mockReset().mockResolvedValue([]);
+    enviarMensaje.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: ArticuloService, useValue: { listarMios, listarCompradores, marcarVendido } }],
+      providers: [
+        provideRouter([]),
+        { provide: ArticuloService, useValue: { listarMios, listarCompradores, marcarVendido } },
+        { provide: MensajeriaService, useValue: { listar: listarMensajes, enviar: enviarMensaje } },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 6, email: 'lucia@correo.com', username: 'lucia', name: 'Lucía', role: 'user' as const }),
+          },
+        },
+      ],
     });
   });
 
@@ -84,6 +101,37 @@ describe('Mis artículos', () => {
     listarMios.mockRejectedValue(new Error('caída'));
     const raiz = await abrir();
     expect(raiz.textContent).toContain('No se han podido cargar tus artículos.');
+  });
+
+  it('abre el chat de un comprador y envía la respuesta', async () => {
+    listarMensajes.mockResolvedValue([
+      { id: 1, remitenteId: 7, contenido: '¿Sigue disponible?', creadoEn: '2026-12-10T10:00:00.000Z' },
+    ]);
+    enviarMensaje.mockResolvedValue({
+      id: 2, remitenteId: 6, contenido: 'Sí, está disponible', creadoEn: '2026-12-10T10:01:00.000Z',
+    });
+    const fixture = TestBed.createComponent(MisArticulos);
+    await esperar(fixture);
+    const raiz = fixture.nativeElement as HTMLElement;
+    const boton = Array.from(raiz.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Mensajes');
+    boton!.click();
+    await esperar(fixture);
+
+    expect(listarCompradores).toHaveBeenCalledWith(902);
+    expect(listarMensajes).toHaveBeenCalledWith(902, 7);
+    expect(raiz.textContent).toContain('¿Sigue disponible?');
+
+    const campo = raiz.querySelector('textarea') as HTMLTextAreaElement;
+    campo.value = 'Sí, está disponible';
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (raiz.querySelector('app-conversacion form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    await esperar(fixture);
+
+    expect(enviarMensaje).toHaveBeenCalledWith(902, 'Sí, está disponible', 7);
+    expect(raiz.textContent).toContain('Sí, está disponible');
   });
 
   it('muestra compradores interesados al pulsar Marcar como vendido', async () => {
