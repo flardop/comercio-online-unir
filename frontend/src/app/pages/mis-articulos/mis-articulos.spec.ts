@@ -13,11 +13,17 @@ async function esperar(fixture: { detectChanges(): void }): Promise<void> {
 
 describe('Mis artículos', () => {
   const listarMios = vi.fn();
+  const listarCompradores = vi.fn();
+  const marcarVendido = vi.fn();
 
   beforeEach(() => {
     listarMios.mockReset().mockResolvedValue(MIS_ARTICULOS_FALSOS);
+    listarCompradores.mockReset().mockResolvedValue([
+      { buyerId: 7, buyerName: 'Ana García' },
+    ]);
+    marcarVendido.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: ArticuloService, useValue: { listarMios } }],
+      providers: [provideRouter([]), { provide: ArticuloService, useValue: { listarMios, listarCompradores, marcarVendido } }],
     });
   });
 
@@ -78,5 +84,96 @@ describe('Mis artículos', () => {
     listarMios.mockRejectedValue(new Error('caída'));
     const raiz = await abrir();
     expect(raiz.textContent).toContain('No se han podido cargar tus artículos.');
+  });
+
+  it('muestra compradores interesados al pulsar Marcar como vendido', async () => {
+    const fixture = TestBed.createComponent(MisArticulos);
+    await esperar(fixture);
+
+    const raiz = fixture.nativeElement as HTMLElement;
+    const boton = Array.from(raiz.querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Marcar como vendido'));
+
+    expect(boton).toBeDefined();
+    boton!.click();
+
+    await esperar(fixture);
+
+    expect(listarCompradores).toHaveBeenCalledWith(902);
+    expect(raiz.querySelector('.formularioVenta')).not.toBeNull();
+    expect(raiz.textContent).toContain('Ana García');
+  });
+
+  it('confirma una venta y actualiza el estado del artículo', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+    try {
+      const fixture = TestBed.createComponent(MisArticulos);
+      await esperar(fixture);
+
+      const raiz = fixture.nativeElement as HTMLElement;
+      const boton = Array.from(raiz.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Marcar como vendido'));
+
+      boton!.click();
+      await esperar(fixture);
+
+      const selector = raiz.querySelector('.formularioVenta select') as HTMLSelectElement;
+      expect(selector).not.toBeNull();
+
+      selector.value = '7';
+      selector.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      const confirmarBoton = Array.from(raiz.querySelectorAll('.formularioVenta button'))
+        .find((b) => b.textContent?.includes('Confirmar venta')) as HTMLButtonElement;
+
+      confirmarBoton.click();
+      await esperar(fixture);
+
+      expect(confirmar).toHaveBeenCalledOnce();
+      expect(marcarVendido).toHaveBeenCalledWith(902, 7);
+      expect(raiz.querySelector('.formularioVenta')).toBeNull();
+
+      const filas = Array.from(raiz.querySelectorAll('.misArticulo'));
+      const filaVendida = filas.find((f) => f.textContent?.includes('902') ||
+        f.textContent?.includes(MIS_ARTICULOS_FALSOS[1].title));
+
+      expect(filaVendida?.textContent).toContain('Vendido');
+    } finally {
+      confirmar.mockRestore();
+    }
+  });
+
+  it('no registra la venta si se cancela la confirmación', async () => {
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    try {
+      const fixture = TestBed.createComponent(MisArticulos);
+      await esperar(fixture);
+
+      const raiz = fixture.nativeElement as HTMLElement;
+      const boton = Array.from(raiz.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Marcar como vendido'));
+
+      boton!.click();
+      await esperar(fixture);
+
+      const selector = raiz.querySelector('.formularioVenta select') as HTMLSelectElement;
+      selector.value = '7';
+      selector.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+
+      const confirmarBoton = Array.from(raiz.querySelectorAll('.formularioVenta button'))
+        .find((b) => b.textContent?.includes('Confirmar venta')) as HTMLButtonElement;
+
+      confirmarBoton.click();
+      await esperar(fixture);
+
+      expect(marcarVendido).not.toHaveBeenCalled();
+      expect(raiz.querySelector('.formularioVenta')).not.toBeNull();
+    } finally {
+      confirmar.mockRestore();
+    }
   });
 });

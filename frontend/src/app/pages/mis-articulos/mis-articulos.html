@@ -13,17 +13,81 @@
 
     @for (articulo of articulos(); track articulo.id) {
       <div class="misArticulo">
-        <div>
+        <div class="misArticuloContenido">
           <div class="itemName">{{ articulo.title }}</div>
           <div class="meta">{{ articulo.city ?? 'Ubicación sin indicar' }}</div>
         </div>
+
         <div class="misArticuloDerecha">
           <span class="price">{{ precio(articulo) }}</span>
           <app-etiqueta-estado [estado]="articulo.status" />
+
           @if (sePuedeEditar(articulo)) {
-            <a class="outline" [routerLink]="['/mis-articulos', articulo.id, 'editar']">Editar</a>
+            <a class="outline" [routerLink]="['/mis-articulos', articulo.id, 'editar']">
+              Editar
+            </a>
+          }
+
+          @if (articulo.status === 'published') {
+            <button type="button" class="outline" (click)="seleccionarVenta(articulo.id)">
+              Marcar como vendido
+            </button>
           }
         </div>
+
+        @if (articuloVenta() === articulo.id) {
+          <section class="formularioVenta" aria-label="Confirmar venta">
+            <h3>Confirmar venta</h3>
+
+            @if (cargandoCompradores()) {
+              <p>Cargando compradores...</p>
+            } @else if (compradores().length === 0) {
+              @if (errorVenta()) {
+                <p role="alert">{{ errorVenta() }}</p>
+              } @else {
+                <p>No hay compradores con conversaciones para este artículo.</p>
+              }
+            } @else {
+              @if (errorVenta()) {
+                <p role="alert">{{ errorVenta() }}</p>
+              }
+              <label [for]="'compradorVenta-' + articulo.id">
+                Selecciona el comprador
+              </label>
+
+              <select
+                [id]="'compradorVenta-' + articulo.id"
+                (change)="cambiarComprador($event)"
+                [disabled]="guardandoVenta()"
+              >
+                <option value="">Selecciona un comprador</option>
+                @for (comprador of compradores(); track comprador.buyerId) {
+                  <option [value]="comprador.buyerId">
+                    {{ comprador.buyerName }}
+                  </option>
+                }
+              </select>
+
+              <button
+                type="button"
+                class="primary"
+                [disabled]="compradorSeleccionado() === null || guardandoVenta()"
+                (click)="confirmarVenta()"
+              >
+                {{ guardandoVenta() ? 'Guardando venta...' : 'Confirmar venta' }}
+              </button>
+            }
+
+            <button
+              type="button"
+              class="outline"
+              [disabled]="guardandoVenta()"
+              (click)="cancelarVenta()"
+            >
+              Cancelar
+            </button>
+          </section>
+        }
       </div>
     }
 

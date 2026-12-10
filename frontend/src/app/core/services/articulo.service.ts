@@ -108,6 +108,34 @@ export class ArticuloService {
    * Artículos publicados de un vendedor, en el orden que devuelve la API (los más recientes primero).
    * 100 es el máximo que admite la API en una sola página.
    */
+  /** GET /api/articles/{id}/buyers: compradores que han conversado con el vendedor. */
+  async listarCompradores(id: number): Promise<{ buyerId: number; buyerName: string }[]> {
+    const headers = this.auth.cabecerasAutorizacion();
+    const respuesta = await firstValueFrom(
+      this.http.get<{ data: { buyerId: number; buyerName: string }[] }>(
+        `${this.apiUrl}/${id}/buyers`,
+        { headers }
+      )
+    );
+    return respuesta.data;
+  }
+
+  /** POST /api/articles/{id}/sold: marca el articulo como vendido a un comprador real. */
+  async marcarVendido(id: number, buyerId: number): Promise<void> {
+    const headers = this.auth.cabecerasAutorizacion();
+
+    if (!Number.isSafeInteger(buyerId) || buyerId <= 0) {
+      throw new Error('Selecciona un comprador valido.');
+    }
+
+    await firstValueFrom(
+      this.http.post<void>(
+        `${this.apiUrl}/${id}/sold`,
+        { buyerId },
+        { headers }
+      )
+    );
+  }
   async listarPorVendedor(ownerId: number): Promise<Article[]> {
     const params = { ownerId, sort: 'recent', pageSize: 100 };
     const respuesta = await firstValueFrom(this.http.get<ArticlePage>(this.apiUrl, { params }));

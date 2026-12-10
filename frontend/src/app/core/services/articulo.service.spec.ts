@@ -174,6 +174,62 @@ describe('ArticuloService', () => {
     });
   });
 
+  describe('ventas reales', () => {
+    let servicioVentas: ArticuloService;
+    let httpVentas: HttpTestingController;
+
+    beforeEach(() => {
+      sessionStorage.setItem('chispapp_access_token', 'token-de-prueba');
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(), provideHttpClientTesting()],
+      });
+      servicioVentas = TestBed.inject(ArticuloService);
+      httpVentas = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => {
+      httpVentas.verify();
+      sessionStorage.removeItem('chispapp_access_token');
+    });
+
+    it('obtiene compradores interesados con autorización', async () => {
+      const compradores = [{ buyerId: 7, buyerName: 'Ana García' }];
+
+      const promesa = servicioVentas.listarCompradores(15);
+      const peticion = httpVentas.expectOne('/api/articles/15/buyers');
+
+      expect(peticion.request.method).toBe('GET');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+
+      peticion.flush({ data: compradores });
+
+      expect(await promesa).toEqual(compradores);
+    });
+
+    it('marca un artículo como vendido al comprador seleccionado', async () => {
+      const promesa = servicioVentas.marcarVendido(15, 7);
+      const peticion = httpVentas.expectOne('/api/articles/15/sold');
+
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+      expect(peticion.request.body).toEqual({ buyerId: 7 });
+
+      peticion.flush(null);
+
+      await expect(promesa).resolves.toBeUndefined();
+    });
+
+    it('rechaza compradores con identificadores inválidos', async () => {
+      for (const buyerId of [0, -1, 1.5, Number.NaN]) {
+        await expect(servicioVentas.marcarVendido(15, buyerId)).rejects.toThrow(
+          'Selecciona un comprador valido.'
+        );
+      }
+
+      httpVentas.expectNone('/api/articles/15/sold');
+    });
+  });
   // DATOS FALSOS: el backend todavía no tiene el endpoint de compras. La API de valorar sí existe:
   // POST /api/articles/{id}/ratings con { score } y respuestas 409, 403, 404 y 400.
   describe('compras y valoraciones (datos falsos)', () => {
