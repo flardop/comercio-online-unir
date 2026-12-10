@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ARTICLES, COMPRAS_FALSAS } from '../mocks/datos-prueba';
+import { ARTICLES } from '../mocks/datos-prueba';
 import { ArticleInput } from '../models/article';
 import { ArticuloService } from './articulo.service';
 
@@ -230,65 +230,84 @@ describe('ArticuloService', () => {
       httpVentas.expectNone('/api/articles/15/sold');
     });
   });
-  // Las compras se consultan en la API real. Las valoraciones siguen simuladas.
-  // El endpoint real de valoraciones se conectara en la siguiente tarea.
-  describe('compras reales y valoraciones simuladas', () => {
-    it('listarCompras consulta la API real con autorización', async () => {
+  describe('compras y valoraciones reales', () => {
+    let servicioCompras: ArticuloService;
+    let httpCompras: HttpTestingController;
+
+    beforeEach(() => {
       sessionStorage.setItem('chispapp_access_token', 'token-de-prueba');
-
-      try {
-        TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-          providers: [provideHttpClient(), provideHttpClientTesting()],
-        });
-
-        const servicioCompras = TestBed.inject(ArticuloService);
-        const httpCompras = TestBed.inject(HttpTestingController);
-
-        const compras = [
-          { article: { ...ARTICLES[0], id: 911, status: 'sold' as const }, rating: null },
-          { article: { ...ARTICLES[0], id: 912, status: 'sold' as const }, rating: 4 },
-        ];
-
-        const promesa = servicioCompras.listarCompras();
-        const peticion = httpCompras.expectOne('/api/articles/purchases');
-
-        expect(peticion.request.method).toBe('GET');
-        expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
-
-        peticion.flush({ data: compras });
-
-        expect(await promesa).toEqual(compras);
-        expect((await promesa).some((compra) => compra.rating === null)).toBe(true);
-        expect((await promesa).some((compra) => compra.rating === 4)).toBe(true);
-
-        httpCompras.verify();
-      } finally {
-        sessionStorage.removeItem('chispapp_access_token');
-      }
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [provideHttpClient(), provideHttpClientTesting()],
+      });
+      servicioCompras = TestBed.inject(ArticuloService);
+      httpCompras = TestBed.inject(HttpTestingController);
     });
-    it('valorar dos veces la misma compra falla con 409', async () => {
-      await service.valorar(911, 5);
-      const error = (await service.valorar(911, 3).catch((e: unknown) => e)) as HttpErrorResponse;
+
+    afterEach(() => {
+      httpCompras.verify();
+      sessionStorage.removeItem('chispapp_access_token');
+    });
+
+    it('listarCompras consulta las compras reales con el token', async () => {
+      const compras = [
+        { article: { ...ARTICLES[0], id: 911, status: 'sold' as const }, rating: null },
+        { article: { ...ARTICLES[0], id: 912, status: 'sold' as const }, rating: 4 },
+      ];
+
+      const promesa = servicioCompras.listarCompras();
+      const peticion = httpCompras.expectOne('/api/articles/purchases');
+
+      expect(peticion.request.method).toBe('GET');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+
+      peticion.flush({ data: compras });
+
+      expect(await promesa).toEqual(compras);
+    });
+
+    it('envia la valoracion real con la nota y el token', async () => {
+      const promesa = servicioCompras.valorar(911, 5);
+      const peticion = httpCompras.expectOne('/api/articles/911/ratings');
+
+      expect(peticion.request.method).toBe('POST');
+      expect(peticion.request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+      expect(peticion.request.body).toEqual({ score: 5 });
+
+      peticion.flush(
+        { rating: { id: 1, articleId: 911, buyerId: 7, score: 5 } },
+        { status: 201, statusText: 'Created' }
+      );
+
+      await expect(promesa).resolves.toBeUndefined();
+    });
+
+    it('rechaza notas fuera del rango sin llamar a la API', async () => {
+      for (const nota of [0, 6, 2.5, Number.NaN]) {
+        const error = await servicioCompras.valorar(911, nota).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(HttpErrorResponse);
+        expect((error as HttpErrorResponse).status).toBe(400);
+      }
+
+      httpCompras.expectNone('/api/articles/911/ratings');
+    });
+
+    it.each([
+      [403, 'Forbidden'],
+      [404, 'Not Found'],
+      [409, 'Conflict'],
+    ])('propaga el error %i del backend', async (estado, texto) => {
+      const promesa = servicioCompras.valorar(911, 4);
+      const peticion = httpCompras.expectOne('/api/articles/911/ratings');
+
+      peticion.flush(
+        { error: { code: 'ERROR', message: 'No se puede valorar.' } },
+        { status: estado, statusText: texto }
+      );
+
+      const error = await promesa.catch((e: unknown) => e);
       expect(error).toBeInstanceOf(HttpErrorResponse);
-      expect(error.status).toBe(409);
-    });
-
-    it('valorar una compra que no existe falla con 404', async () => {
-      const error = (await service.valorar(999, 5).catch((e: unknown) => e)) as HttpErrorResponse;
-      expect(error.status).toBe(404);
-    });
-
-    it('valorar con una nota fuera del 1 al 5 falla con 400', async () => {
-      for (const nota of [0, 6, 2.5]) {
-        const error = (await service.valorar(913, nota).catch((e: unknown) => e)) as HttpErrorResponse;
-        expect(error.status).toBe(400);
-      }
-    });
-
-    it('no modifica los datos de prueba compartidos', async () => {
-      await service.valorar(913, 1);
-      expect(COMPRAS_FALSAS.find((c) => c.article.id === 913)?.rating).toBeNull();
+      expect((error as HttpErrorResponse).status).toBe(estado);
     });
   });
 });

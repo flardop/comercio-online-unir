@@ -46,6 +46,9 @@ export class Valorar {
       this.compra.set(compra);
       if (compra === null) {
         this.errorCarga.set('No se ha encontrado esa compra.');
+      } else if (compra.rating !== null) {
+        this.compra.set(null);
+        this.errorCarga.set('Ya has valorado esta compra.');
       }
     } catch {
       this.errorCarga.set('No se ha podido cargar la compra.');

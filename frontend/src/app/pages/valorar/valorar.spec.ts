@@ -83,6 +83,13 @@ describe('Valorar una compra', () => {
     expect(navegar).toHaveBeenCalledWith('/mis-compras');
   });
 
+  it('no muestra el formulario si la compra ya esta valorada', async () => {
+    const { raiz } = await abrir('/mis-compras/912/valorar');
+
+    expect(raiz.textContent).toContain('Ya has valorado esta compra.');
+    expect(raiz.querySelector('form')).toBeNull();
+    expect(valorar).not.toHaveBeenCalled();
+  });
   it('si la compra no existe, lo dice y no enseña el formulario', async () => {
     const { raiz } = await abrir('/mis-compras/999/valorar');
     expect(raiz.textContent).toContain('No se ha encontrado esa compra.');

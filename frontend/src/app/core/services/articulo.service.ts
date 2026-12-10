@@ -2,7 +2,6 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { COMPRAS_FALSAS } from '../mocks/datos-prueba';
 import { Article, ArticleFilter, ArticleInput, ArticlePage } from '../models/article';
 import { Purchase } from '../models/purchase';
 
@@ -11,8 +10,7 @@ export class ArticuloService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly apiUrl = '/api/articles';
-  // Datos simulados utilizados solo por valorar, pendiente de conectar a la API.
-  private readonly comprasFalsas: Purchase[] = COMPRAS_FALSAS.map((c) => ({ ...c }));
+
 
   /** GET /api/articles: devuelve los artículos y los datos de paginación. */
   async listar(filtro: ArticleFilter = {}): Promise<ArticlePage> {
@@ -90,24 +88,22 @@ export class ArticuloService {
     return respuesta.data;
   }
 
-  /**
-   * DATOS FALSOS, pero con las respuestas reales de la API.
-   * El método de verdad será POST /api/articles/{id}/ratings con { score }.
-   */
+  /** POST /api/articles/{id}/ratings: guarda una valoracion real. */
   async valorar(articleId: number, score: number): Promise<void> {
     if (!Number.isInteger(score) || score < 1 || score > 5) {
       throw new HttpErrorResponse({ status: 400 });
     }
-    const compra = this.comprasFalsas.find((c) => c.article.id === articleId);
-    if (!compra) {
-      throw new HttpErrorResponse({ status: 404 });
-    }
-    if (compra.rating !== null) {
-      throw new HttpErrorResponse({ status: 409 });
-    }
-    compra.rating = score;
-  }
 
+    const headers = this.auth.cabecerasAutorizacion();
+
+    await firstValueFrom(
+      this.http.post(
+        `${this.apiUrl}/${articleId}/ratings`,
+        { score },
+        { headers }
+      )
+    );
+  }
   /**
    * Artículos publicados de un vendedor, en el orden que devuelve la API (los más recientes primero).
    * 100 es el máximo que admite la API en una sola página.
