@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { ReporteService } from '../../core/services/reporte.service';
 import { Article } from '../../core/models/article';
 import { Category } from '../../core/models/category';
 import { PublicProfile } from '../../core/models/public-profile';
@@ -42,6 +44,16 @@ function estadoError(error: unknown): EstadoFicha {
 export class Ficha {
   /** El :id de la ruta (lo rellena el router gracias a withComponentInputBinding). */
   readonly id = input<string>();
+
+  private readonly auth = inject(AuthService);
+  private readonly reportes = inject(ReporteService);
+  protected readonly usuarioActual = this.auth.currentUser;
+
+  protected readonly reporteAbierto = signal(false);
+  protected readonly motivoReporte = signal('');
+  protected readonly enviandoReporte = signal(false);
+  protected readonly errorReporte = signal<string | null>(null);
+  protected readonly exitoReporte = signal(false);
 
   private readonly articulos = inject(ArticuloService);
   private readonly categorias = inject(CategoriaService);
@@ -126,6 +138,71 @@ export class Ficha {
     };
   });
 
+  protected abrirReporte(): void {
+    this.errorReporte.set(null);
+    this.exitoReporte.set(false);
+
+    if (!this.usuarioActual()) {
+      this.errorReporte.set('Inicia sesión para reportar este artículo.');
+      return;
+    }
+
+    this.motivoReporte.set('');
+    this.reporteAbierto.set(true);
+  }
+
+  protected cerrarReporte(): void {
+    if (this.enviandoReporte()) return;
+
+    this.reporteAbierto.set(false);
+    this.errorReporte.set(null);
+  }
+
+  protected actualizarMotivo(event: Event): void {
+    const campo = event.target as HTMLTextAreaElement;
+    this.motivoReporte.set(campo.value);
+  }
+
+  protected async enviarReporte(event: Event): Promise<void> {
+    event.preventDefault();
+
+    if (this.enviandoReporte()) return;
+
+    const article = this.estado().article;
+    const motivo = this.motivoReporte().trim();
+
+    if (!article) return;
+
+    if (!motivo || motivo.length > 500) {
+      this.errorReporte.set('Escribe un motivo de entre 1 y 500 caracteres.');
+      return;
+    }
+
+    this.enviandoReporte.set(true);
+    this.errorReporte.set(null);
+
+    try {
+      await this.reportes.crear(article.id, motivo);
+
+      this.reporteAbierto.set(false);
+      this.exitoReporte.set(true);
+      this.motivoReporte.set('');
+    } catch (error) {
+      if (error instanceof HttpErrorResponse) {
+        if (error.status === 401 || error.status === 403) {
+          this.errorReporte.set('Tu sesión no permite enviar el reporte. Vuelve a iniciar sesión.');
+        } else if (error.error?.error?.code === 'REPORT_ALREADY_OPEN') {
+          this.errorReporte.set('Este artículo ya tiene un reporte abierto.');
+        } else {
+          this.errorReporte.set('No se pudo enviar el reporte. Inténtalo de nuevo.');
+        }
+      } else {
+        this.errorReporte.set('No se pudo enviar el reporte. Inténtalo de nuevo.');
+      }
+    } finally {
+      this.enviandoReporte.set(false);
+    }
+  }
   protected marcarFotoFallida(): void {
     this.fotoFallida.set(true);
   }

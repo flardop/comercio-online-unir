@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AuthService } from '../../core/auth/auth.service';
+import { ReporteService } from '../../core/services/reporte.service';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ARTICLES, CATEGORIES, USERS } from '../../core/mocks/datos-prueba';
@@ -19,13 +22,32 @@ async function esperar(harness: RouterTestingHarness): Promise<void> {
 describe('Ficha', () => {
   const obtener = vi.fn();
   const obtenerUsuario = vi.fn();
+  const crearReporte = vi.fn();
+
+  const usuarioActual = signal({
+    id: 7,
+    email: 'usuario@ejemplo.com',
+    username: 'usuario',
+    name: 'Usuario',
+    role: 'user' as const,
+  });
 
   beforeEach(() => {
     obtener.mockReset();
     obtenerUsuario.mockReset();
+    crearReporte.mockReset();
+    usuarioActual.set({
+      id: 7,
+      email: 'usuario@ejemplo.com',
+      username: 'usuario',
+      name: 'Usuario',
+      role: 'user',
+    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'articulos/:id', component: Ficha }], withComponentInputBinding()),
+        { provide: AuthService, useValue: { currentUser: usuarioActual } },
+        { provide: ReporteService, useValue: { crear: crearReporte } },
         { provide: ArticuloService, useValue: { obtener } },
         { provide: CategoriaService, useValue: { listar: async () => CATEGORIES } },
         { provide: UsuarioService, useValue: { obtener: obtenerUsuario } },
@@ -67,13 +89,74 @@ describe('Ficha', () => {
     expect(raiz.querySelector('.tag.green')?.textContent).toContain('Publicado');
   });
 
-  it('dibuja desactivados Contactar, Favoritos y Reportar', async () => {
+  it('mantiene desactivados Contactar y Favoritos, pero activa Reportar', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
     obtenerUsuario.mockResolvedValue(USERS[0]);
+
     const raiz = await abrir();
-    const botones = Array.from(raiz.querySelectorAll<HTMLButtonElement>('.detail button'));
-    expect(botones.map((b) => b.textContent?.trim())).toEqual(['💬 Contactar', '♡ Favoritos', 'Reportar']);
-    expect(botones.every((b) => b.disabled)).toBe(true);
+    const botones = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    );
+
+    expect(botones.length).toBe(3);
+    expect(botones[0].disabled).toBe(true);
+    expect(botones[1].disabled).toBe(true);
+    expect(botones[2].disabled).toBe(false);
+    expect(botones[2].textContent).toContain('Reportar');
+  });
+
+  it('abre el formulario y envia un reporte al backend', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    crearReporte.mockResolvedValue({
+      report: {
+        id: 15,
+        articleId: ARTICLES[0].id,
+        status: 'pendiente',
+      },
+    });
+
+    const raiz = await abrir();
+
+    const botonReportar = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((boton) => boton.textContent?.trim() === 'Reportar');
+
+    expect(botonReportar).toBeDefined();
+
+    botonReportar!.click();
+    TestBed.tick();
+
+    const campo = raiz.querySelector(
+      '#motivoReporte'
+    ) as HTMLTextAreaElement;
+
+    expect(campo).not.toBeNull();
+
+    campo.value = 'La descripcion es incorrecta';
+    campo.dispatchEvent(new Event('input'));
+    TestBed.tick();
+
+    const formulario = raiz.querySelector(
+      'form.formularioReporte'
+    ) as HTMLFormElement;
+
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(crearReporte).toHaveBeenCalledWith(
+      ARTICLES[0].id,
+      'La descripcion es incorrecta'
+    );
+
+    expect(raiz.textContent).toContain(
+      'Tu reporte se ha enviado correctamente.'
+    );
   });
 
   it('no muestra datos de contacto del vendedor', async () => {
