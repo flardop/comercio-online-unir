@@ -1,14 +1,18 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { COMPRAS_FALSAS } from '../mocks/datos-prueba';
 import { Article, ArticleFilter, ArticleInput, ArticlePage } from '../models/article';
+import { Purchase } from '../models/purchase';
 
 @Injectable({ providedIn: 'root' })
 export class ArticuloService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly apiUrl = '/api/articles';
+  // DATOS FALSOS (copia, para no cambiar los de prueba): ver listarCompras y valorar.
+  private readonly comprasFalsas: Purchase[] = COMPRAS_FALSAS.map((c) => ({ ...c }));
 
   /** GET /api/articles: devuelve los artículos y los datos de paginación. */
   async listar(filtro: ArticleFilter = {}): Promise<ArticlePage> {
@@ -72,6 +76,32 @@ export class ArticuloService {
       formulario.append('images', foto);
     }
     return formulario;
+  }
+
+  /**
+   * DATOS FALSOS. Todavía no existe un endpoint de compras en el backend.
+   * Cuando exista (por ejemplo GET /api/articles/purchases), solo hay que cambiar este método.
+   */
+  async listarCompras(): Promise<Purchase[]> {
+    return this.comprasFalsas.map((c) => ({ ...c }));
+  }
+
+  /**
+   * DATOS FALSOS, pero con las respuestas reales de la API.
+   * El método de verdad será POST /api/articles/{id}/ratings con { score }.
+   */
+  async valorar(articleId: number, score: number): Promise<void> {
+    if (!Number.isInteger(score) || score < 1 || score > 5) {
+      throw new HttpErrorResponse({ status: 400 });
+    }
+    const compra = this.comprasFalsas.find((c) => c.article.id === articleId);
+    if (!compra) {
+      throw new HttpErrorResponse({ status: 404 });
+    }
+    if (compra.rating !== null) {
+      throw new HttpErrorResponse({ status: 409 });
+    }
+    compra.rating = score;
   }
 
   /**

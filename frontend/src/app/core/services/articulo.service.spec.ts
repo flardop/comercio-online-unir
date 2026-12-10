@@ -1,7 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ARTICLES } from '../mocks/datos-prueba';
+import { ARTICLES, COMPRAS_FALSAS } from '../mocks/datos-prueba';
 import { ArticleInput } from '../models/article';
 import { ArticuloService } from './articulo.service';
 
@@ -171,6 +171,47 @@ describe('ArticuloService', () => {
       expect((peticion.request.body as FormData).get('city')).toBe('Valencia');
       peticion.flush({});
       await promesa;
+    });
+  });
+
+  // DATOS FALSOS: el backend todavía no tiene el endpoint de compras. La API de valorar sí existe:
+  // POST /api/articles/{id}/ratings con { score } y respuestas 409, 403, 404 y 400.
+  describe('compras y valoraciones (datos falsos)', () => {
+    it('listarCompras devuelve las compras, con y sin nota', async () => {
+      const compras = await service.listarCompras();
+      expect(compras.length).toBe(COMPRAS_FALSAS.length);
+      expect(compras.some((c) => c.rating === null)).toBe(true);
+      expect(compras.some((c) => c.rating !== null)).toBe(true);
+    });
+
+    it('valorar guarda la nota y listarCompras la devuelve', async () => {
+      await service.valorar(911, 5);
+      const compra = (await service.listarCompras()).find((c) => c.article.id === 911);
+      expect(compra?.rating).toBe(5);
+    });
+
+    it('valorar dos veces la misma compra falla con 409', async () => {
+      await service.valorar(911, 5);
+      const error = (await service.valorar(911, 3).catch((e: unknown) => e)) as HttpErrorResponse;
+      expect(error).toBeInstanceOf(HttpErrorResponse);
+      expect(error.status).toBe(409);
+    });
+
+    it('valorar una compra que no existe falla con 404', async () => {
+      const error = (await service.valorar(999, 5).catch((e: unknown) => e)) as HttpErrorResponse;
+      expect(error.status).toBe(404);
+    });
+
+    it('valorar con una nota fuera del 1 al 5 falla con 400', async () => {
+      for (const nota of [0, 6, 2.5]) {
+        const error = (await service.valorar(913, nota).catch((e: unknown) => e)) as HttpErrorResponse;
+        expect(error.status).toBe(400);
+      }
+    });
+
+    it('no modifica los datos de prueba compartidos', async () => {
+      await service.valorar(913, 1);
+      expect(COMPRAS_FALSAS.find((c) => c.article.id === 913)?.rating).toBeNull();
     });
   });
 });
