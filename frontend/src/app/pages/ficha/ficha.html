@@ -38,10 +38,88 @@
             </div>
           }
           <div class="flex">
-            <button class="primary" type="button" disabled title="Disponible próximamente">💬 Contactar</button>
+            <button class="primary" type="button" (click)="abrirChat()" [disabled]="estado().article?.ownerId === usuarioActual()?.id">{{ chatAbierto() ? "Cerrar chat" : "Contactar" }}</button>
             <button class="secondary" type="button" disabled title="Disponible próximamente">♡ Favoritos</button>
-            <button class="outline" type="button" disabled title="Disponible próximamente">Reportar</button>
+            <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
+              Reportar
+            </button>
           </div>
+
+          @if (exitoReporte()) {
+            <p class="note" role="status">Tu reporte se ha enviado correctamente.</p>
+          }
+
+          @if (errorReporte() && !reporteAbierto()) {
+            <p class="note" role="alert">
+              {{ errorReporte() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
+          }
+
+          @if (reporteAbierto()) {
+            <form (submit)="enviarReporte($event)" class="formularioReporte">
+              <h3>Reportar artículo</h3>
+
+              <label for="motivoReporte">¿Por qué quieres reportarlo?</label>
+
+              <textarea
+                id="motivoReporte"
+                rows="4"
+                maxlength="500"
+                placeholder="Explica el motivo del reporte"
+                [value]="motivoReporte()"
+                [disabled]="enviandoReporte()"
+                (input)="actualizarMotivo($event)"
+              ></textarea>
+
+              @if (errorReporte()) {
+                <p role="alert">{{ errorReporte() }}</p>
+              }
+
+              <div class="flex">
+                <button
+                  class="primary"
+                  type="submit"
+                  [disabled]="enviandoReporte() || !motivoReporte().trim()"
+                >
+                  {{ enviandoReporte() ? 'Enviando...' : 'Enviar reporte' }}
+                </button>
+
+                <button
+                  class="outline"
+                  type="button"
+                  [disabled]="enviandoReporte()"
+                  (click)="cerrarReporte()"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          }
+          @if (errorChatAcceso()) {
+            <p class="note" role="alert">
+              {{ errorChatAcceso() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
+          }
+
+          @if (chatAbierto()) {
+            @if (usuarioActual(); as usuario) {
+              <app-conversacion
+                [mensajes]="mensajes()"
+                [usuarioActualId]="usuario.id"
+                [titulo]="'Conversación sobre ' + f.titulo"
+                [cargando]="cargandoMensajes()"
+                [enviando]="enviandoMensaje()"
+                [error]="errorMensajes()"
+                (enviar)="enviarMensajeChat($event)"
+              />
+            }
+          }
           <p class="note" style="margin-top: 22px">📍 Ubicación aproximada: {{ f.ciudad }}. El mapa será opcional en la versión final.</p>
         </div>
       </div>

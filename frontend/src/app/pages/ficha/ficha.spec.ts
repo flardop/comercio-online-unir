@@ -1,5 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AuthService } from '../../core/auth/auth.service';
+import { ReporteService } from '../../core/services/reporte.service';
+import { MensajeriaService } from '../../core/services/mensajeria.service';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { ARTICLES, CATEGORIES, USERS } from '../../core/mocks/datos-prueba';
@@ -19,13 +23,38 @@ async function esperar(harness: RouterTestingHarness): Promise<void> {
 describe('Ficha', () => {
   const obtener = vi.fn();
   const obtenerUsuario = vi.fn();
+  const crearReporte = vi.fn();
+  const listarMensajes = vi.fn();
+  const enviarMensaje = vi.fn();
+
+  const usuarioActual = signal({
+    id: 7,
+    email: 'usuario@ejemplo.com',
+    username: 'usuario',
+    name: 'Usuario',
+    role: 'user' as const,
+  });
 
   beforeEach(() => {
     obtener.mockReset();
     obtenerUsuario.mockReset();
+    crearReporte.mockReset();
+    listarMensajes.mockReset();
+    enviarMensaje.mockReset();
+    listarMensajes.mockResolvedValue([]);
+    usuarioActual.set({
+      id: 7,
+      email: 'usuario@ejemplo.com',
+      username: 'usuario',
+      name: 'Usuario',
+      role: 'user',
+    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'articulos/:id', component: Ficha }], withComponentInputBinding()),
+        { provide: AuthService, useValue: { currentUser: usuarioActual } },
+        { provide: ReporteService, useValue: { crear: crearReporte } },
+        { provide: MensajeriaService, useValue: { listar: listarMensajes, enviar: enviarMensaje } },
         { provide: ArticuloService, useValue: { obtener } },
         { provide: CategoriaService, useValue: { listar: async () => CATEGORIES } },
         { provide: UsuarioService, useValue: { obtener: obtenerUsuario } },
@@ -67,13 +96,227 @@ describe('Ficha', () => {
     expect(raiz.querySelector('.tag.green')?.textContent).toContain('Publicado');
   });
 
-  it('dibuja desactivados Contactar, Favoritos y Reportar', async () => {
+  it('activa Contactar y Reportar y mantiene Favoritos desactivado', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
     obtenerUsuario.mockResolvedValue(USERS[0]);
+
     const raiz = await abrir();
-    const botones = Array.from(raiz.querySelectorAll<HTMLButtonElement>('.detail button'));
-    expect(botones.map((b) => b.textContent?.trim())).toEqual(['💬 Contactar', '♡ Favoritos', 'Reportar']);
-    expect(botones.every((b) => b.disabled)).toBe(true);
+    const botones = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    );
+
+    expect(botones.length).toBe(3);
+    expect(botones[0].textContent).toContain('Contactar');
+    expect(botones[0].disabled).toBe(false);
+    expect(botones[1].disabled).toBe(true);
+    expect(botones[2].textContent).toContain('Reportar');
+    expect(botones[2].disabled).toBe(false);
+  });
+
+  it('abre el chat y recupera mensajes del articulo', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    listarMensajes.mockResolvedValue([
+      {
+        id: 21,
+        remitenteId: ARTICLES[0].ownerId,
+        contenido: 'Hola, sigue disponible',
+        creadoEn: '2026-12-10T10:00:00.000Z',
+      },
+    ]);
+
+    const raiz = await abrir();
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.includes('Contactar'));
+
+    expect(boton).toBeDefined();
+
+    boton!.click();
+    TestBed.tick();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(listarMensajes).toHaveBeenCalledWith(ARTICLES[0].id);
+    expect(raiz.querySelector('app-conversacion')).not.toBeNull();
+    expect(raiz.textContent).toContain('Hola, sigue disponible');
+  });
+
+  it('conserva el mensaje escrito si falla el envio', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+    enviarMensaje.mockRejectedValue(new Error('Error de red'));
+
+    const raiz = await abrir();
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.includes('Contactar'));
+
+    boton!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    const campo = raiz.querySelector(
+      'app-conversacion textarea'
+    ) as HTMLTextAreaElement;
+
+    campo.value = 'Quiero comprar este articulo';
+    campo.dispatchEvent(new Event('input'));
+    TestBed.tick();
+
+    const formulario = raiz.querySelector(
+      'app-conversacion form'
+    ) as HTMLFormElement;
+
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(enviarMensaje).toHaveBeenCalledWith(
+      ARTICLES[0].id,
+      'Quiero comprar este articulo'
+    );
+
+    expect(campo.value).toBe('Quiero comprar este articulo');
+    expect(raiz.textContent).toContain(
+      'No se pudo enviar el mensaje'
+    );
+  });
+
+  it('no permite contactar con un articulo propio', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    usuarioActual.set({
+      id: ARTICLES[0].ownerId,
+      email: 'vendedor@ejemplo.com',
+      username: 'vendedor',
+      name: 'Vendedor',
+      role: 'user',
+    });
+
+    const raiz = await abrir();
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.includes('Contactar'));
+
+    expect(boton).toBeDefined();
+    expect(boton!.disabled).toBe(true);
+    expect(raiz.querySelector('app-conversacion')).toBeNull();
+    expect(listarMensajes).not.toHaveBeenCalled();
+  });
+  it('envia un mensaje desde el chat y muestra la respuesta guardada', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    enviarMensaje.mockResolvedValue({
+      id: 22,
+      remitenteId: 7,
+      contenido: 'Me interesa el articulo',
+      creadoEn: '2026-12-10T10:05:00.000Z',
+    });
+
+    const raiz = await abrir();
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.includes('Contactar'));
+
+    boton!.click();
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    const campo = raiz.querySelector(
+      'app-conversacion textarea'
+    ) as HTMLTextAreaElement;
+
+    expect(campo).not.toBeNull();
+
+    campo.value = 'Me interesa el articulo';
+    campo.dispatchEvent(new Event('input'));
+    TestBed.tick();
+
+    const formulario = raiz.querySelector(
+      'app-conversacion form'
+    ) as HTMLFormElement;
+
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(enviarMensaje).toHaveBeenCalledWith(
+      ARTICLES[0].id,
+      'Me interesa el articulo'
+    );
+
+    expect(raiz.textContent).toContain('Me interesa el articulo');
+    expect(campo.value).toBe('');
+  });
+
+  it('abre el formulario y envia un reporte al backend', async () => {
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    crearReporte.mockResolvedValue({
+      report: {
+        id: 15,
+        articleId: ARTICLES[0].id,
+        status: 'pendiente',
+      },
+    });
+
+    const raiz = await abrir();
+
+    const botonReportar = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((boton) => boton.textContent?.trim() === 'Reportar');
+
+    expect(botonReportar).toBeDefined();
+
+    botonReportar!.click();
+    TestBed.tick();
+
+    const campo = raiz.querySelector(
+      '#motivoReporte'
+    ) as HTMLTextAreaElement;
+
+    expect(campo).not.toBeNull();
+
+    campo.value = 'La descripcion es incorrecta';
+    campo.dispatchEvent(new Event('input'));
+    TestBed.tick();
+
+    const formulario = raiz.querySelector(
+      'form.formularioReporte'
+    ) as HTMLFormElement;
+
+    formulario.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true })
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(crearReporte).toHaveBeenCalledWith(
+      ARTICLES[0].id,
+      'La descripcion es incorrecta'
+    );
+
+    expect(raiz.textContent).toContain(
+      'Tu reporte se ha enviado correctamente.'
+    );
   });
 
   it('no muestra datos de contacto del vendedor', async () => {
@@ -160,6 +403,34 @@ describe('Ficha', () => {
     expect(raiz.querySelector('.vendedor')?.textContent).toContain('Vendedor no disponible');
   });
 
+  it('limpia el formulario de reporte al cambiar de articulo', async () => {
+    obtener.mockImplementation(
+      async (id: number) => ARTICLES.find((a) => a.id === id) ?? ARTICLES[0]
+    );
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/articulos/1', Ficha);
+    await esperar(harness);
+
+    const raiz = harness.routeNativeElement as HTMLElement;
+
+    const boton = Array.from(
+      raiz.querySelectorAll<HTMLButtonElement>('.detail button')
+    ).find((elemento) => elemento.textContent?.trim() === 'Reportar');
+
+    boton!.click();
+    harness.detectChanges();
+
+    expect(raiz.querySelector('#motivoReporte')).not.toBeNull();
+
+    await harness.navigateByUrl('/articulos/3');
+    await esperar(harness);
+
+    expect(raiz.querySelector('#motivoReporte')).toBeNull();
+    expect(raiz.textContent).not.toContain('Tu reporte se ha enviado correctamente.');
+  });
   it('ignora una respuesta que llega tarde de un artículo anterior', async () => {
     let responderTarde: (a: Article) => void = () => {};
     obtener.mockReturnValueOnce(new Promise<Article>((resolve) => (responderTarde = resolve)));
