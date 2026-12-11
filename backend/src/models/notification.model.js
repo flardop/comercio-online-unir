@@ -16,8 +16,8 @@ export async function listarPorUsuario(usuarioId) {
     }));
 }
 
-export async function crearAviso(usuarioId, mensaje) {
-    await pool.execute(
+export async function crearAviso(usuarioId, mensaje, ejecutor = pool) {
+    await ejecutor.execute(
         'INSERT INTO notificaciones (usuario_id, mensaje) VALUES (?, ?)',
         [usuarioId, mensaje]
     );
