@@ -2,9 +2,11 @@ import { z } from 'zod';
 import {
     guardarMensaje,
     listarMensajes,
+    obtenerTituloArticulo,
     obtenerVendedorArticulo,
     usuarioActivo
 } from '../models/message.model.js';
+import { crearAviso } from '../models/notification.model.js';
 
 const mensajeSchema = z.object({
     content: z.string().trim().min(1).max(2000)
@@ -91,5 +93,15 @@ export async function enviarMensaje(req, res) {
         req.auth.userId,
         contenido
     );
+    const destinatarioId = req.auth.userId === participantes.sellerId
+        ? participantes.buyerId
+        : participantes.sellerId;
+    const titulo = await obtenerTituloArticulo(participantes.articleId);
+    if (titulo) {
+        await crearAviso(
+            destinatarioId,
+            `${message.senderName} te ha escrito sobre «${titulo}».`
+        );
+    }
     return res.status(201).json({ message });
 }

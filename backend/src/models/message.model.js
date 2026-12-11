@@ -16,6 +16,14 @@ export async function obtenerVendedorArticulo(articleId) {
     return rows[0] ? Number(rows[0].vendedor_id) : null;
 }
 
+export async function obtenerTituloArticulo(articleId) {
+    const [rows] = await pool.execute(
+        'SELECT titulo FROM articulos WHERE id = ? LIMIT 1',
+        [articleId]
+    );
+    return rows[0] ? rows[0].titulo : null;
+}
+
 export async function usuarioActivo(userId) {
     const [rows] = await pool.execute(
         "SELECT id FROM usuarios WHERE id = ? AND estado = 'activo' LIMIT 1",

@@ -322,7 +322,7 @@ const idsElectronica = articulosElectronica.map(
             const vendedor = sesionesPrueba.get('moderator');
             const tercero = sesionesPrueba.get('admin');
             const [[articulo]] = await pool.execute(
-                "SELECT id FROM articulos WHERE vendedor_id = ? AND estado_publicacion = 'published' ORDER BY id LIMIT 1",
+                "SELECT id, titulo FROM articulos WHERE vendedor_id = ? AND estado_publicacion = 'published' ORDER BY id LIMIT 1",
                 [vendedor.user.id]
             );
             assert.ok(articulo, 'El vendedor debe tener un artículo publicado para iniciar el hilo.');
@@ -350,6 +350,13 @@ const idsElectronica = articulosElectronica.map(
             assert.equal(primerEnvio.message.content, 'Hola, ¿sigue disponible?');
             assert.equal('email' in primerEnvio.message, false);
             assert.equal('phone' in primerEnvio.message, false);
+            const avisoAlVendedor = `${comprador.user.name} te ha escrito sobre «${articulo.titulo}».`;
+            const avisosVendedor = await pedir('/notifications', 200, autenticar(vendedor));
+            assert.equal(avisosVendedor.data.length, 1);
+            assert.equal(avisosVendedor.data[0].message, avisoAlVendedor);
+            assert.equal(avisosVendedor.data[0].read, false);
+            assert.deepEqual(await pedir('/notifications', 200, autenticar(comprador)), { data: [] });
+            assert.deepEqual(await pedir('/notifications', 200, autenticar(tercero)), { data: [] });
 
             const hiloVendedor = await pedir(
                 `/articles/${articleId}/messages?buyerId=${comprador.user.id}`,
@@ -382,6 +389,13 @@ const idsElectronica = articulosElectronica.map(
                 }
             );
             assert.equal(respuestaVendedor.message.senderId, vendedor.user.id);
+            const avisosComprador = await pedir('/notifications', 200, autenticar(comprador));
+            assert.equal(avisosComprador.data.length, 1);
+            assert.equal(
+                avisosComprador.data[0].message,
+                `${vendedor.user.name} te ha escrito sobre «${articulo.titulo}».`
+            );
+            assert.equal((await pedir('/notifications', 200, autenticar(vendedor))).data.length, 1);
 
             const hiloComprador = await pedir(`/articles/${articleId}/messages`, 200, autenticar(comprador));
             assert.equal(hiloComprador.data.length, 2);
