@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { filter, map, startWith } from 'rxjs';
+import { filter, interval, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { rutaPorRol } from '../../core/auth/ruta-por-rol';
 import { Aviso } from '../../core/models/notification';
@@ -49,6 +49,12 @@ export class Header {
         return;
       }
       void this.cargarAvisos();
+    });
+
+    interval(15000).pipe(takeUntilDestroyed()).subscribe(() => {
+      if (this.auth.currentUser()?.id) {
+        void this.cargarAvisos();
+      }
     });
   }
 
