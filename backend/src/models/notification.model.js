@@ -16,6 +16,13 @@ export async function listarPorUsuario(usuarioId) {
     }));
 }
 
+export async function crearAviso(usuarioId, mensaje) {
+    await pool.execute(
+        'INSERT INTO notificaciones (usuario_id, mensaje) VALUES (?, ?)',
+        [usuarioId, mensaje]
+    );
+}
+
 export async function marcarLeidas(usuarioId) {
     await pool.execute(
         'UPDATE notificaciones SET leida = 1 WHERE usuario_id = ? AND leida = 0',
