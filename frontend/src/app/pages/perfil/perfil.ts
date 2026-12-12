@@ -176,7 +176,7 @@ export class Perfil {
       biografia: vendedor.bio,
       valoracion:
         vendedor.ratingCount > 0
-          ? `⭐ ${formatRating(vendedor.ratingAverage)} (${vendedor.ratingCount} valoraciones)`
+          ? `⭐ ${formatRating(vendedor.ratingAverage)} (${vendedor.ratingCount} ${vendedor.ratingCount === 1 ? 'valoración' : 'valoraciones'})`
           : 'Sin valoraciones todavía',
     };
   });

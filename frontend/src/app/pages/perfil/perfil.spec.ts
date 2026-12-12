@@ -103,6 +103,13 @@ describe('Perfil público', () => {
     expect(raiz.querySelector('.perfil-bio')).toBeNull();
   });
 
+  it('dice «1 valoración» en singular cuando solo tiene una', async () => {
+    con({ ratingCount: 1, ratingAverage: 4 });
+    const { raiz } = await abrir();
+    expect(raiz.textContent).toContain('⭐ 4,0 (1 valoración)');
+    expect(raiz.textContent).not.toContain('1 valoraciones');
+  });
+
   it('muestra la foto del avatar y vuelve a la inicial si falla', async () => {
     con({ avatarUrl: 'https://example.test/nerea.jpg' });
     const { harness, raiz } = await abrir();
