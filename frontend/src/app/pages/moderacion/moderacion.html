@@ -1,0 +1,79 @@
+<main class="container page">
+  <div class="panel">
+    <span class="eyebrow">MODERACIÓN</span>
+    <h1 class="sectionTitle">Reportes pendientes</h1>
+    <app-estado-carga
+      [cargando]="cargando()"
+      [error]="error()"
+      [vacio]="!cargando() && error() === null && pendientes().length === 0"
+      mensajeVacio="No hay reportes pendientes."
+    />
+    @if (!cargando() && error() === null && pendientes().length > 0) {
+      <ul class="reporteLista">
+        @for (reporte of pendientes(); track reporte.id) {
+          <li>
+            <button
+              type="button"
+              class="reporteItem"
+              [class.selected]="detalle()?.id === reporte.id"
+              (click)="abrir(reporte.id)"
+            >
+              <strong>{{ reporte.title }}</strong>
+              <span class="meta">{{ reporte.reporterName }} · {{ fecha(reporte.createdAt) }}</span>
+              <span>{{ reporte.reason }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <app-estado-carga [cargando]="cargandoDetalle()" [error]="errorDetalle()" />
+    @if (detalle(); as reporte) {
+      <article class="reporteDetalle">
+        <span class="tag">{{ estado(reporte.status) }}</span>
+        <span class="tag">{{ condicion(reporte.condition) }}</span>
+        <h2 class="sectionTitle">{{ reporte.title }}</h2>
+        <p class="price">{{ precio(reporte.price) }}</p>
+        <p class="muted">⌖ {{ reporte.city }}</p>
+        <p>{{ reporte.description }}</p>
+        <p><strong>Motivo.</strong> {{ reporte.reason }}</p>
+        <p class="meta">Lo reportó {{ reporte.reporterName }} el {{ fecha(reporte.createdAt) }}.</p>
+        @if (aviso()) {
+          <p class="empty" role="alert">{{ aviso() }}</p>
+        }
+        <div class="decisiones">
+          <button type="button" class="primary" [disabled]="guardando()" (click)="resolver(reporte.id, 'mantener')">
+            Mantener
+          </button>
+          <button type="button" class="outline" [disabled]="guardando()" (click)="resolver(reporte.id, 'retirar')">
+            Retirar
+          </button>
+        </div>
+      </article>
+    }
+  </div>
+
+  <div class="panel">
+    <h2 class="sectionTitle">Historial de decisiones</h2>
+    <app-estado-carga
+      [cargando]="cargando()"
+      [vacio]="!cargando() && error() === null && historial().length === 0"
+      mensajeVacio="Todavía no hay decisiones."
+    />
+    @if (!cargando() && error() === null && historial().length > 0) {
+      <ul class="historialLista">
+        @for (decision of historial(); track decision.id) {
+          <li>
+            <strong>{{ accion(decision.action) }}</strong>
+            <span>{{ decision.title }}</span>
+            <span class="meta">{{ decision.moderatorName }} · {{ fecha(decision.createdAt) }}</span>
+            @if (decision.note) {
+              <span>{{ decision.note }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+    <a class="outline" routerLink="/explorar">Ver el catálogo</a>
+  </div>
+</main>

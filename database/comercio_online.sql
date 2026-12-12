@@ -167,6 +167,23 @@ WHERE NOT EXISTS (
   WHERE a.vendedor_id = u.id AND a.titulo = datos.titulo
 );
 
+-- Borrador de Lucía: sirve para comprobar que Explorar solo muestra publicados.
+-- La foto se guarda como URL, igual que en los artículos de la API actual.
+INSERT INTO articulos
+  (vendedor_id, categoria_id, titulo, descripcion, precio,
+   estado_conservacion, estado_publicacion, ciudad, imagen_url)
+SELECT u.id, c.id, 'Bicicleta en borrador',
+       'Artículo de prueba pendiente de publicar.', 60.00,
+       'good', 'draft', u.ciudad,
+       'https://images.unsplash.com/photo-1485965120184-e220f721d03e?w=700&q=80'
+FROM usuarios u
+JOIN categorias c ON c.slug = 'deporte'
+WHERE u.email = 'lucia@correo.com'
+  AND NOT EXISTS (
+    SELECT 1 FROM articulos a
+    WHERE a.vendedor_id = u.id AND a.titulo = 'Bicicleta en borrador'
+  );
+
 -- Comprobación del listado público: solo devuelve artículos publicados.
 SELECT a.id, a.titulo, a.descripcion, a.precio, a.estado_conservacion,
        a.ciudad, a.publicado_en, c.id AS categoria_id,
@@ -177,3 +194,60 @@ JOIN categorias c ON c.id = a.categoria_id
 JOIN usuarios u ON u.id = a.vendedor_id
 WHERE a.estado_publicacion = 'published'
 ORDER BY a.publicado_en DESC, a.id DESC;
+
+CREATE TABLE IF NOT EXISTS reportes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  articulo_id BIGINT UNSIGNED NOT NULL,
+  reportante_id BIGINT UNSIGNED NOT NULL,
+  motivo VARCHAR(500) NOT NULL,
+  estado ENUM('pendiente', 'resuelto') NOT NULL DEFAULT 'pendiente',
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reportes_articulo FOREIGN KEY (articulo_id)
+    REFERENCES articulos(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_reportes_reportante FOREIGN KEY (reportante_id)
+    REFERENCES usuarios(id) ON DELETE RESTRICT,
+  INDEX idx_reportes_estado (estado, creado_en)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS historial_moderacion (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  articulo_id BIGINT UNSIGNED NOT NULL,
+  moderador_id BIGINT UNSIGNED NOT NULL,
+  accion ENUM('mantener', 'retirar') NOT NULL,
+  nota VARCHAR(500) NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_historial_articulo FOREIGN KEY (articulo_id)
+    REFERENCES articulos(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_historial_moderador FOREIGN KEY (moderador_id)
+    REFERENCES usuarios(id) ON DELETE RESTRICT,
+  INDEX idx_historial_creado (creado_en)
+) ENGINE=InnoDB;
+
+INSERT INTO reportes (articulo_id, reportante_id, motivo, estado)
+SELECT a.id, u.id, 'El anuncio no coincide con el producto.', 'pendiente'
+FROM articulos a
+JOIN usuarios vendedor ON vendedor.id = a.vendedor_id
+JOIN usuarios u ON u.email = 'lucia@correo.com'
+WHERE vendedor.email = 'nora@correo.com'
+  AND a.titulo = 'Auriculares inalámbricos'
+  AND NOT EXISTS (
+    SELECT 1 FROM reportes r
+    WHERE r.articulo_id = a.id AND r.reportante_id = u.id AND r.estado = 'pendiente'
+  );
+
+UPDATE articulos a
+JOIN reportes r ON r.articulo_id = a.id AND r.estado = 'pendiente'
+SET a.estado_publicacion = 'in_review'
+WHERE a.estado_publicacion = 'published';
+
+INSERT INTO historial_moderacion (articulo_id, moderador_id, accion, nota)
+SELECT a.id, u.id, 'mantener', 'El artículo puede seguir publicado.'
+FROM articulos a
+JOIN usuarios vendedor ON vendedor.id = a.vendedor_id
+JOIN usuarios u ON u.email = 'andres@correo.com'
+WHERE vendedor.email = 'lucia@correo.com'
+  AND a.titulo = 'Mochila de senderismo'
+  AND NOT EXISTS (
+    SELECT 1 FROM historial_moderacion h
+    WHERE h.articulo_id = a.id AND h.moderador_id = u.id AND h.accion = 'mantener'
+  );

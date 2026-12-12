@@ -1,0 +1,149 @@
+<main class="container page">
+  <div class="panel">
+    <span class="eyebrow">ADMINISTRACIÓN</span>
+    <h1 class="sectionTitle">Gestión de la plataforma</h1>
+    <app-estado-carga [cargando]="cargando()" [error]="error()" />
+    @if (aviso()) {
+      <p class="empty" role="alert">{{ aviso() }}</p>
+    }
+    @if (!cargando() && error() === null) {
+      <div class="cifras">
+        <div class="cifra">
+          <strong>{{ estadisticas().publishedArticles }}</strong>
+          <span>Artículos publicados</span>
+        </div>
+        <div class="cifra">
+          <strong>{{ estadisticas().activeUsers }}</strong>
+          <span>Usuarios activos</span>
+        </div>
+        <div class="cifra">
+          <strong>{{ estadisticas().handledReports }}</strong>
+          <span>Reportes resueltos</span>
+        </div>
+        <div class="cifra">
+          <strong>{{ estadisticas().soldArticles }}</strong>
+          <span>Artículos vendidos</span>
+        </div>
+      </div>
+    }
+    <a class="outline" routerLink="/explorar">Ver el catálogo</a>
+    <a class="outline" routerLink="/moderacion">Ver los reportes</a>
+  </div>
+
+  @if (!cargando() && error() === null) {
+    <div class="panel">
+      <h2 class="sectionTitle">Usuarios</h2>
+      <app-estado-carga
+        [vacio]="usuarios().length === 0"
+        mensajeVacio="No hay usuarios."
+      />
+      <ul class="lista">
+        @for (usuario of usuarios(); track usuario.id) {
+          <li class="fila">
+            <div>
+              <strong>{{ usuario.name }}</strong>
+              <span class="meta">{{ usuario.username }} · {{ usuario.email }}</span>
+              <span class="meta">{{ usuario.city || 'Sin ciudad' }}</span>
+            </div>
+            <div class="filaAcciones">
+              <span class="tag">{{ etiquetaEstado(usuario.status) }}</span>
+              <select
+                [value]="usuario.role"
+                [disabled]="guardando() !== null || esUnoMismo(usuario.id)"
+                [attr.aria-label]="'Rol de ' + usuario.name"
+                (change)="cambiarRol(usuario, $any($event.target).value)"
+              >
+                <option value="user">Usuario</option>
+                <option value="moderator">Moderador</option>
+                <option value="admin">Administrador</option>
+              </select>
+              @if (usuario.status !== 'eliminado' && !esUnoMismo(usuario.id)) {
+                <button
+                  type="button"
+                  class="outline"
+                  [disabled]="guardando() !== null"
+                  (click)="darDeBajaUsuario(usuario)"
+                >
+                  Dar de baja
+                </button>
+              }
+              <button
+                type="button"
+                class="outline"
+                [disabled]="guardando() !== null || esUnoMismo(usuario.id)"
+                (click)="cambiarEstado(usuario)"
+              >
+                {{ usuario.status === 'bloqueado' ? 'Activar' : 'Bloquear' }}
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2 class="sectionTitle">Roles</h2>
+      <app-estado-carga
+        [vacio]="roles().length === 0"
+        mensajeVacio="No hay roles."
+      />
+      <ul class="lista">
+        @for (rol of roles(); track rol.id) {
+          <li class="fila">
+            <div>
+              <strong>{{ etiquetaRol(rol.name) }}</strong>
+              @if (rol.description) {
+                <span>{{ rol.description }}</span>
+              }
+            </div>
+            <span class="meta">{{ rol.userCount }} {{ rol.userCount === 1 ? 'usuario' : 'usuarios' }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2 class="sectionTitle">Categorías</h2>
+      <form class="alta" (submit)="$event.preventDefault(); crearCategoria()">
+        <input
+          [value]="nombreCategoria()"
+          (input)="nombreCategoria.set($any($event.target).value)"
+          placeholder="Nombre de la categoría"
+          aria-label="Nombre de la categoría"
+          maxlength="100"
+        />
+        <button type="submit" class="primary" [disabled]="guardando() !== null">Añadir</button>
+      </form>
+      <app-estado-carga
+        [vacio]="categorias().length === 0"
+        mensajeVacio="No hay categorías."
+      />
+      <ul class="lista">
+        @for (categoria of categorias(); track categoria.id) {
+          <li class="fila">
+            <div>
+              <strong>{{ categoria.name }}</strong>
+              <span class="meta">{{ categoria.slug }} · {{ categoria.articleCount }} {{ categoria.articleCount === 1 ? 'artículo' : 'artículos' }}</span>
+            </div>
+            <button
+              type="button"
+              class="outline"
+              [disabled]="guardando() !== null"
+              (click)="renombrarCategoria(categoria)"
+            >
+            Cambiar nombre
+            </button>
+            <button
+              type="button"
+              class="outline"
+              [disabled]="guardando() !== null"
+              [title]="categoria.articleCount > 0 ? 'Tiene artículos asociados; puedes pcultarla.' : 'Borrar categoría'"
+              (click)="eliminarCategoria(categoria)">
+              Borrar
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</main>

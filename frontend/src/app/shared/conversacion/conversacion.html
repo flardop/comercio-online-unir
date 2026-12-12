@@ -1,0 +1,64 @@
+﻿<section class="conversacion" aria-label="Mensajería interna">
+  <header class="conversacionCabecera">
+    <div class="conversacionIcono" aria-hidden="true">💬</div>
+    <div>
+      <h2>{{ titulo() }}</h2>
+      <p>Habla sin compartir tus datos personales</p>
+    </div>
+  </header>
+
+  <div class="conversacionHistorial" role="log" aria-label="Historial de mensajes">
+    @if (cargando()) {
+      <p class="conversacionEstado" role="status">
+        Cargando mensajes...
+      </p>
+    } @else if (mensajes().length === 0) {
+      <div class="conversacionVacia">
+        <span aria-hidden="true">✨</span>
+        <strong>¡Que salte la conversación!</strong>
+        <p>Escribe tu primer mensaje para empezar a hablar.</p>
+      </div>
+    } @else {
+      @for (mensaje of mensajes(); track mensaje.id) {
+        <div
+          class="mensajeFila"
+          [class.mensajePropio]="mensaje.remitenteId === usuarioActualId()"
+        >
+          <article class="mensajeBurbuja">
+            <p>{{ mensaje.contenido }}</p>
+            <time>{{ mensaje.creadoEn | date:'dd/MM/yyyy HH:mm' }}</time>
+          </article>
+        </div>
+      }
+    }
+  </div>
+
+  @if (error()) {
+    <p class="conversacionError" role="alert">{{ error() }}</p>
+  }
+
+  <form class="conversacionFormulario" (submit)="enviarMensaje($event)">
+    <label for="mensajeChispapp">Escribe tu mensaje</label>
+    <div class="conversacionControles">
+      <textarea
+        id="mensajeChispapp"
+        rows="2"
+        maxlength="2000"
+        placeholder="¡Hola! ¿Sigue disponible?"
+        [value]="borrador()"
+        [disabled]="cargando() || enviando()"
+        (input)="actualizarBorrador($event)"
+      ></textarea>
+      <button
+        type="submit"
+        class="primary"
+        [disabled]="!borrador().trim() || cargando() || enviando()"
+      >
+        {{ enviando() ? 'Enviando...' : 'Enviar' }}
+      </button>
+    </div>
+    <p class="conversacionNota">
+      Por tu seguridad, evita compartir teléfonos o direcciones personales.
+    </p>
+  </form>
+</section>

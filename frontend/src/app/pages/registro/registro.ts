@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { rutaPorRol } from '../../core/auth/ruta-por-rol';
 
 @Component({
   selector: 'app-registro',
@@ -49,8 +50,8 @@ export class Registro {
       })
       .pipe(finalize(() => this.cargando.set(false)))
       .subscribe({
-        next: () => {
-          void this.router.navigateByUrl('/explorar');
+        next: (respuesta) => {
+          void this.router.navigateByUrl(rutaPorRol(respuesta.user.role));
         },
         error: (error: HttpErrorResponse) => {
           if (error.status === 409) {
