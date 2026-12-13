@@ -1,0 +1,36 @@
+<main class="container page">
+  <div class="panel">
+    <a class="outline" routerLink="/explorar">← Volver a explorar</a>
+
+    <h1>♡ Mis favoritos</h1>
+    <p class="muted">
+      Aquí encontrarás los artículos que has guardado para consultar más adelante.
+    </p>
+
+    @if (cargando()) {
+      <p class="note" role="status">Cargando tus favoritos...</p>
+    } @else if (error()) {
+      <p class="note" role="alert">{{ error() }}</p>
+      <button class="outline" type="button" (click)="cargar()">
+        Volver a intentar
+      </button>
+    } @else if (articulos().length === 0) {
+      <div class="infoPanel">
+        <h2>Todavía no tienes favoritos ♡</h2>
+        <p>Explora ChispApp y pulsa el corazón de los artículos que te gusten.</p>
+        <a class="primary" routerLink="/explorar">Descubrir artículos</a>
+      </div>
+    } @else {
+      <p class="muted">
+        {{ articulos().length }}
+        {{ articulos().length === 1 ? 'artículo guardado' : 'artículos guardados' }}
+      </p>
+
+      <div class="cards">
+        @for (articulo of articulos(); track articulo.id) {
+          <app-articulo-card [article]="articulo" />
+        }
+      </div>
+    }
+  </div>
+</main>

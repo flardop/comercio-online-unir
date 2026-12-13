@@ -2,7 +2,7 @@ import { pool } from "../config/db.js";
 
 export async function insertReport(targetId, reportedBy, reason) {
     const [result] = await pool.query(
-        "INSERT INTO reportes (articulo_id, reportante_id, motivo, estado) VALUES (?, ?, ?, 'pendiente')",
+        "INSERT INTO reportes (articulo_id, reportante_id, motivo, estado) VALUES (?, ?, ?, 'pending')",
         [targetId, reportedBy, reason]
     );
     await pool.query(
@@ -14,7 +14,7 @@ export async function insertReport(targetId, reportedBy, reason) {
 
 export async function getByTargetId(targetId) {
     const [rows] = await pool.query(
-        "SELECT * FROM reportes WHERE articulo_id = ? AND estado = 'pendiente'",
+        "SELECT * FROM reportes WHERE articulo_id = ? AND estado = 'pending'",
         [targetId]
     );
     return rows;
