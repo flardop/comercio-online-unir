@@ -1,0 +1,16 @@
+.notas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+.notas label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.notas input {
+  width: auto;
+  margin: 0;
+}

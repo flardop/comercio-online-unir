@@ -1,0 +1,12 @@
+.estado {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 30px;
+  padding: 4px 10px;
+}
+.estado-draft { background: #eceff3; color: #4a5568; }
+.estado-published { background: #e3f6e8; color: #1f7a3a; }
+.estado-in_review { background: #fff4d6; color: #8a6100; }
+.estado-removed { background: #fde4e1; color: #a1342a; }
+.estado-sold { background: #e4ecfb; color: #2c4f9e; }

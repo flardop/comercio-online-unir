@@ -1,0 +1,35 @@
+<main class="container page">
+  <div class="panel">
+    <span class="eyebrow">TU ESPACIO</span>
+    <h1 class="sectionTitle">Tus compras</h1>
+    <p>Aquí aparecen los artículos que has comprado. Puedes valorar cada compra del 1 al 5.</p>
+
+    <app-estado-carga
+      [cargando]="cargando()"
+      [error]="error()"
+      [vacio]="!cargando() && !error() && compras().length === 0"
+      mensajeVacio="Todavía no has comprado nada."
+    />
+
+    @for (compra of compras(); track compra.article.id) {
+      <div class="misArticulo">
+        <div>
+          <div class="itemName">{{ compra.article.title }}</div>
+          <div class="meta">{{ compra.article.city ?? 'Ubicación sin indicar' }}</div>
+        </div>
+        <div class="misArticuloDerecha">
+          <span class="price">{{ precio(compra) }}</span>
+          @if (compra.rating === null) {
+            <a class="primary" [routerLink]="['/mis-compras', compra.article.id, 'valorar']">Valorar</a>
+          } @else {
+            <span class="meta">Ya valorado: {{ compra.rating }}/5</span>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="acciones">
+      <a class="outline" routerLink="/mis-articulos">Volver a mis artículos</a>
+    </div>
+  </div>
+</main>

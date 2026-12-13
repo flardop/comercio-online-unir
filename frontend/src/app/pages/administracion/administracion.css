@@ -1,0 +1,98 @@
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 22px;
+}
+
+.cifra {
+  background: #fff6e9;
+  border: 1px solid #f1dfce;
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.cifra strong {
+  display: block;
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.cifra span,
+.fila .meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fila {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.fila > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.filaAcciones {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.fila select {
+  border: 1px solid #e7d9ce;
+  background: #fff;
+  border-radius: 12px;
+  padding: 8px 10px;
+  color: var(--ink);
+}
+
+.fila .outline {
+  padding: 8px 14px;
+}
+
+.alta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.alta input {
+  flex: 1;
+  min-width: 180px;
+  border: 1px solid #e7d9ce;
+  background: #fff;
+  border-radius: 12px;
+  padding: 11px 12px;
+  color: var(--ink);
+}
+
+.panel .outline {
+  margin-right: 8px;
+}
+
+@media (max-width: 800px) {
+  .cifras {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fila {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

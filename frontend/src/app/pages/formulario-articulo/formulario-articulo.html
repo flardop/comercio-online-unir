@@ -1,0 +1,90 @@
+<main class="container page">
+  <div class="panel">
+    <a class="outline" routerLink="/mis-articulos">← Volver a mis artículos</a>
+    <h1 class="sectionTitle">{{ editando ? 'Editar artículo' : 'Nuevo artículo' }}</h1>
+
+    @if (errorCarga()) {
+      <p role="alert" class="empty">{{ errorCarga() }}</p>
+    } @else {
+    <form [formGroup]="formulario">
+
+      <label class="field">
+        <span>Título</span>
+        <input type="text" formControlName="title" placeholder="Qué vendes">
+      </label>
+      @if (formulario.controls.title.touched && formulario.controls.title.invalid) {
+        <p class="fieldError">El título debe tener entre 3 y 120 caracteres.</p>
+      }
+
+      <label class="field">
+        <span>Descripción</span>
+        <textarea formControlName="description" rows="4" placeholder="Cuéntanos cómo está"></textarea>
+      </label>
+      @if (formulario.controls.description.touched && formulario.controls.description.invalid) {
+        <p class="fieldError">Escribe una descripción de hasta 5000 caracteres.</p>
+      }
+
+      <label class="field">
+        <span>Precio (€)</span>
+        <input type="number" formControlName="price" min="0" step="0.01">
+      </label>
+      @if (formulario.controls.price.touched && formulario.controls.price.invalid) {
+        <p class="fieldError">El precio no puede ser negativo.</p>
+      }
+
+      <label class="field">
+        <span>Categoría</span>
+        <select formControlName="categoryId">
+          <option value="0">Elige…</option>
+          @for (categoria of categorias(); track categoria.id) {
+            <option [value]="categoria.id">{{ categoria.name }}</option>
+          }
+        </select>
+      </label>
+      @if (formulario.controls.categoryId.touched && formulario.controls.categoryId.invalid) {
+        <p class="fieldError">Elige una categoría.</p>
+      }
+
+      <label class="field">
+        <span>Estado de conservación</span>
+        <select formControlName="condition">
+          <option value="">Elige…</option>
+          @for (condicion of condiciones; track condicion[0]) {
+            <option [value]="condicion[0]">{{ condicion[1] }}</option>
+          }
+        </select>
+      </label>
+      @if (formulario.controls.condition.touched && formulario.controls.condition.invalid) {
+        <p class="fieldError">Indica en qué estado está.</p>
+      }
+
+      <label class="field">
+        <span>Ciudad (opcional)</span>
+        <input type="text" formControlName="city" placeholder="Valencia">
+      </label>
+      @if (formulario.controls.city.touched && formulario.controls.city.invalid) {
+        <p class="fieldError">La ciudad no puede pasar de 100 caracteres.</p>
+      }
+
+      <div class="field">
+        <span>Foto</span>
+        @if (fotoActual(); as url) {
+          <img class="fotoActual" [src]="url" alt="Foto actual del artículo" width="120">
+          <small>Ya tiene una foto. Elige otra solo si quieres cambiarla.</small>
+        }
+        <input type="file" accept="image/jpeg,image/png,image/webp" (change)="elegirFoto($event)">
+      </div>
+      @if (errorFoto()) {
+        <p role="alert" class="fieldError">{{ errorFoto() }}</p>
+      }
+
+      @if (mensajeError()) {
+        <p role="alert" class="fieldError">{{ mensajeError() }}</p>
+      }
+
+      <button class="outline" type="button" [disabled]="guardando()" (click)="guardar('draft')">Guardar borrador</button>
+      <button class="primary" type="button" [disabled]="guardando()" (click)="guardar('published')">Publicar</button>
+    </form>
+    }
+  </div>
+</main>

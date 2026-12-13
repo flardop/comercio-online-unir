@@ -1,29 +1,144 @@
-<main class="container">
+<main class="container page">
   <div class="panel">
     <a class="outline" routerLink="/explorar">← Volver a explorar</a>
-    <div class="detail">
-      <div class="bigImg">{{ articulo.emoji }}</div>
-      <div>
-        <span class="tag">{{ articulo.estado }}</span>
-        <h1 class="ficha-title">{{ articulo.titulo }}</h1>
-        <div class="price ficha-price">{{ articulo.precio }}</div>
-        <p class="muted">⌖ {{ articulo.lugar }}</p>
-        <hr>
-        <h3>Descripción</h3>
-        <p>{{ articulo.descripcion }}</p>
-        <div class="flex">
-          <span class="avatar">{{ articulo.inicial }}</span>
-          <div>
-            <strong>{{ articulo.vendedor }}</strong>
-            <div class="meta">{{ articulo.vendedorMeta }}</div>
-          </div>
+    <app-estado-carga [cargando]="estado().cargando" [error]="estado().error" />
+    @if (vista(); as f) {
+      <div class="detail">
+        <div class="bigImg">
+          @if (f.foto) {
+            <img [src]="f.foto" [alt]="f.titulo" (error)="marcarFotoFallida()">
+          } @else {
+            <span class="emojiFallback">{{ f.emoji }}</span>
+          }
         </div>
-        <p class="note">Sin email ni teléfono en esta ficha.</p>
-        <div class="flex">
-          <button class="primary" type="button">💬 Contactar</button>
-          <a class="secondary" [routerLink]="['/perfiles', articulo.id]">Ver perfil</a>
+        <div>
+          <span class="tag">{{ f.condicion }}</span> <span class="tag green">{{ f.estado }}</span>
+          <h1 class="ficha-title">{{ f.titulo }}</h1>
+          <div class="price ficha-price">{{ f.precio }}</div>
+          <p class="muted">⌖ {{ f.ciudad }} · {{ f.categoria }}</p>
+          <hr>
+          <h3>Descripción</h3>
+          <p style="line-height: 1.8">{{ f.descripcion }}</p>
+          @if (f.perfilId !== null) {
+            <a class="flex vendedor" [routerLink]="['/perfiles', f.perfilId]">
+              <span class="avatar">{{ f.inicial }}</span>
+              <span>
+                <strong>{{ f.vendedor }}</strong>
+                <span class="meta">{{ f.valoracion }}</span>
+                <span class="verPerfil">Ver perfil →</span>
+              </span>
+            </a>
+          } @else {
+            <div class="flex vendedor">
+              <span class="avatar">{{ f.inicial }}</span>
+              <span>
+                <strong>{{ f.vendedor }}</strong>
+                <span class="meta">{{ f.valoracion }}</span>
+              </span>
+            </div>
+          }
+          <div class="flex">
+            <button class="primary" type="button" (click)="abrirChat()">{{ chatAbierto() ? "Cerrar chat" : (esDueno() ? "Mensajes" : "Contactar") }}</button>
+            <button class="secondary" type="button" disabled title="Disponible próximamente">♡ Favoritos</button>
+            <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
+              Reportar
+            </button>
+          </div>
+
+          @if (exitoReporte()) {
+            <p class="note" role="status">Tu reporte se ha enviado correctamente.</p>
+          }
+
+          @if (errorReporte() && !reporteAbierto()) {
+            <p class="note" role="alert">
+              {{ errorReporte() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
+          }
+
+          @if (reporteAbierto()) {
+            <form (submit)="enviarReporte($event)" class="formularioReporte">
+              <h3>Reportar artículo</h3>
+
+              <label for="motivoReporte">¿Por qué quieres reportarlo?</label>
+
+              <textarea
+                id="motivoReporte"
+                rows="4"
+                maxlength="500"
+                placeholder="Explica el motivo del reporte"
+                [value]="motivoReporte()"
+                [disabled]="enviandoReporte()"
+                (input)="actualizarMotivo($event)"
+              ></textarea>
+
+              @if (errorReporte()) {
+                <p role="alert">{{ errorReporte() }}</p>
+              }
+
+              <div class="flex">
+                <button
+                  class="primary"
+                  type="submit"
+                  [disabled]="enviandoReporte() || !motivoReporte().trim()"
+                >
+                  {{ enviandoReporte() ? 'Enviando...' : 'Enviar reporte' }}
+                </button>
+
+                <button
+                  class="outline"
+                  type="button"
+                  [disabled]="enviandoReporte()"
+                  (click)="cerrarReporte()"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          }
+          @if (errorChatAcceso()) {
+            <p class="note" role="alert">
+              {{ errorChatAcceso() }}
+              @if (!usuarioActual()) {
+                <a routerLink="/login">Ir a iniciar sesión</a>
+              }
+            </p>
+          }
+
+          @if (chatAbierto()) {
+            @if (esDueno() && compradoresChat().length > 0) {
+              <label class="note">
+                Conversación con
+                @if (compradoresChat().length === 1) {
+                  <strong>{{ compradoresChat()[0].buyerName }}</strong>
+                } @else {
+                  <select [disabled]="enviandoMensaje()" (change)="cambiarComprador($event)">
+                    @for (comprador of compradoresChat(); track comprador.buyerId) {
+                      <option [value]="comprador.buyerId" [selected]="comprador.buyerId === compradorChatId()">{{ comprador.buyerName }}</option>
+                    }
+                  </select>
+                }
+              </label>
+            }
+            @if (usuarioActual(); as usuario) {
+              @if (!esDueno() || compradoresChat().length > 0) {
+              <app-conversacion
+                [mensajes]="mensajes()"
+                [usuarioActualId]="usuario.id"
+                [titulo]="'Conversación sobre ' + f.titulo"
+                [cargando]="cargandoMensajes()"
+                [enviando]="enviandoMensaje()"
+                [error]="errorMensajes()"
+                (enviar)="enviarMensajeChat($event)"
+              />
+              }
+            }
+          }
+          <p class="note" style="margin-top: 22px">📍 Ubicación aproximada: {{ f.ciudad }}. El mapa será opcional en la versión final.</p>
         </div>
       </div>
-    </div>
+    }
   </div>
 </main>
