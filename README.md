@@ -13,6 +13,8 @@ database/   Base de datos MySQL
 docs/       Notas y acuerdos del equipo
 ```
 
+Antes de arrancar, carga en MySQL y en este orden `comercio_online.sql`, `fase_2.sql` y `fase_3.sql`, como explica [database/README.md](database/README.md).
+
 Para arrancar la API: `cd backend`, `pnpm install` y `pnpm dev`, con `backend/.env` apuntando a MySQL. Para arrancar el frontend: `cd frontend`, `pnpm install` y `pnpm start`. El detalle está en [frontend/README.md](frontend/README.md) y en [backend/README.md](backend/README.md).
 
 ## Forma de trabajar
