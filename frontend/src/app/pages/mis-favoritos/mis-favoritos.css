@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.panel > h1 {
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+
+.cards {
+  margin-top: 24px;
+}
+
+.infoPanel {
+  margin-top: 28px;
+  padding: 28px;
+}
+
+.infoPanel p {
+  margin-bottom: 24px;
+}

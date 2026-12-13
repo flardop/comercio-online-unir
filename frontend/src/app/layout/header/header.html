@@ -15,6 +15,7 @@
             <a class="navBtn" [routerLink]="ruta" routerLinkActive="selected">Inicio</a>
           }
           <a class="navBtn" routerLink="/explorar" routerLinkActive="selected">▦ Explorar</a>
+          <a class="navBtn" routerLink="/mis-favoritos" routerLinkActive="selected">♡ Mis favoritos</a>
 
           <details class="avisos" (toggle)="alCambiarAvisos($event)">
             <summary>Avisos@if (pendientes() > 0) { ({{ pendientes() }}) }</summary>

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { ReporteService } from '../../core/services/reporte.service';
 import { MensajeriaService } from '../../core/services/mensajeria.service';
 import { Conversacion, MensajeVista } from '../../shared/conversacion/conversacion';
@@ -48,6 +49,23 @@ export class Ficha {
   readonly id = input<string>();
 
   private readonly auth = inject(AuthService);
+  private readonly favoritos = inject(FavoritosService);
+
+  protected readonly procesandoFavorito = signal(false);
+  protected readonly errorFavorito = signal<string | null>(null);
+
+  protected readonly favorito = computed(() => {
+    const articulo = this.estado().article;
+    return articulo !== null && this.favoritos.estaMarcado(articulo.id);
+  });
+
+  protected readonly articuloPropio = computed(() => {
+    const articulo = this.estado().article;
+    const usuario = this.usuarioActual();
+
+    return articulo !== null && usuario !== null &&
+      articulo.ownerId === usuario.id;
+  });
   private readonly reportes = inject(ReporteService);
   private readonly mensajeria = inject(MensajeriaService);
 
@@ -357,4 +375,27 @@ export class Ficha {
   protected marcarFotoFallida(): void {
     this.fotoFallida.set(true);
   }
-}
+
+  protected async alternarFavorito(): Promise<void> {
+    const articulo = this.estado().article;
+
+    if (!articulo || this.procesandoFavorito() || this.articuloPropio()) {
+      return;
+    }
+
+    if (!this.auth.isAuthenticated()) {
+      this.errorFavorito.set('Inicia sesión para guardar artículos en favoritos.');
+      return;
+    }
+
+    this.procesandoFavorito.set(true);
+    this.errorFavorito.set(null);
+
+    try {
+      await this.favoritos.alternar(articulo.id);
+    } catch {
+      this.errorFavorito.set('No se pudo actualizar el favorito. Inténtalo de nuevo.');
+    } finally {
+      this.procesandoFavorito.set(false);
+    }
+  }}

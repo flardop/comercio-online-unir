@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReporteService } from '../../core/services/reporte.service';
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { MensajeriaService } from '../../core/services/mensajeria.service';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -56,6 +57,13 @@ describe('Ficha', () => {
       providers: [
         provideRouter([{ path: 'articulos/:id', component: Ficha }], withComponentInputBinding()),
         { provide: AuthService, useValue: { currentUser: usuarioActual } },
+        {
+          provide: FavoritosService,
+          useValue: {
+            estaMarcado: () => false,
+            alternar: vi.fn(),
+          },
+        },
         { provide: ReporteService, useValue: { crear: crearReporte } },
         { provide: MensajeriaService, useValue: { listar: listarMensajes, enviar: enviarMensaje } },
         { provide: ArticuloService, useValue: { obtener, listarCompradores } },
@@ -99,7 +107,7 @@ describe('Ficha', () => {
     expect(raiz.querySelector('.tag.green')?.textContent).toContain('Publicado');
   });
 
-  it('activa Contactar y Reportar y mantiene Favoritos desactivado', async () => {
+  it('activa Contactar, Reportar y Favoritos', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
     obtenerUsuario.mockResolvedValue(USERS[0]);
 
@@ -111,7 +119,7 @@ describe('Ficha', () => {
     expect(botones.length).toBe(3);
     expect(botones[0].textContent).toContain('Contactar');
     expect(botones[0].disabled).toBe(false);
-    expect(botones[1].disabled).toBe(true);
+    expect(botones[1].disabled).toBe(false);
     expect(botones[2].textContent).toContain('Reportar');
     expect(botones[2].disabled).toBe(false);
   });

@@ -13,5 +13,17 @@
       <div class="meta">⌖ {{ ciudad() }} · {{ condicion() }}</div>
     </div>
   </a>
-  <button class="heart" type="button" disabled title="Disponible próximamente" aria-label="Añadir a favoritos">♡</button>
+  <button
+    class="heart"
+    type="button"
+    [class.fav]="favorito()"
+    [disabled]="procesandoFavorito() || articuloPropio()"
+    [attr.aria-pressed]="favorito()"
+    [attr.aria-label]="favorito() ? 'Quitar de favoritos' : 'Añadir a favoritos'"
+    [title]="articuloPropio() ? 'No puedes guardar tu propio artículo' : (favorito() ? 'Quitar de favoritos' : 'Añadir a favoritos')"
+    (click)="alternarFavorito()"
+  >{{ favorito() ? '♥' : '♡' }}</button>
+  @if (errorFavorito()) {
+    <span role="alert" class="meta">{{ errorFavorito() }}</span>
+  }
 </article>
