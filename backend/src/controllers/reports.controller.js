@@ -6,7 +6,7 @@ export async function createReport(req, res) {
         report: {
             id: Number(result.insertId),
             articleId: req.body.targetId,
-            status: 'pending',
+            status: 'pendiente',
         },
     });
 }
