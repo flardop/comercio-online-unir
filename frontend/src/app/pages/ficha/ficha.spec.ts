@@ -124,6 +124,16 @@ describe('Ficha', () => {
     expect(botones[2].disabled).toBe(false);
   });
 
+  it('no deja reportar un artículo propio', async () => {
+    usuarioActual.update((usuario) => ({ ...usuario, id: ARTICLES[0].ownerId }));
+    obtener.mockResolvedValue(ARTICLES[0]);
+    obtenerUsuario.mockResolvedValue(USERS[0]);
+
+    const raiz = await abrir();
+
+    expect(raiz.querySelector('.detail')?.textContent).not.toContain('Reportar');
+  });
+
   it('abre el chat y recupera mensajes del articulo', async () => {
     obtener.mockResolvedValue(ARTICLES[0]);
     obtenerUsuario.mockResolvedValue(USERS[0]);
