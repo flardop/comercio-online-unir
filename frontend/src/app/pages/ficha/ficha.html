@@ -55,9 +55,11 @@
                 }
               </p>
             }
-            <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
-              Reportar
-            </button>
+            @if (!articuloPropio()) {
+              <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
+                Reportar
+              </button>
+            }
           </div>
 
           @if (exitoReporte()) {

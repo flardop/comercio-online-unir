@@ -259,6 +259,19 @@ await t.test('el perfil puede pedir solo los artículos publicados de su vendedo
             await pedir('/auth/me', 401, { headers: { Authorization: 'Bearer invalido' } });
             await pedir('/auth/login', 400, enviar({ email: 'incorrecto', password: 'x' }));
         });
+        await t.test('nadie puede reportar su propio artículo', async () => {
+            const dueno = sesionesPrueba.get('admin');
+            const [[articulo]] = await pool.execute(
+                "SELECT id FROM articulos WHERE vendedor_id = ? AND estado_publicacion = 'published' ORDER BY id LIMIT 1",
+                [dueno.user.id]
+            );
+            const rechazo = await pedir('/reports', 400, {
+                ...enviar({ targetId: Number(articulo.id), reason: 'Prueba' }),
+                headers: { Authorization: `Bearer ${dueno.accessToken}`, 'Content-Type': 'application/json' }
+            });
+            assert.equal(rechazo.error.code, 'OWN_ARTICLE');
+            await pedir(`/articles/${articulo.id}`);
+        });
             await t.test('solo el comprador de un artículo vendido puede valorarlo', async () => {
                 const [[article]] = await pool.query(`SELECT a.id, a.vendedor_id FROM articulos a JOIN usuarios seller ON seller.id = a.vendedor_id WHERE a.titulo = 'Lámpara de mesa'
             AND seller.email = 'andres@correo.com' AND a.estado_publicacion = 'published' LIMIT 1`);
