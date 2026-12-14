@@ -1,42 +1,7 @@
 -- Ejecutar después de comercio_online.sql. No cambia las tablas ni los datos existentes.
 USE comercio_online;
 
--- La API de Cristian gestiona los permisos y el cambio de estado del artículo.
--- Los estados del reporte son pendiente y resuelto.
--- SET NULL conserva el registro si otra parte de la API elimina un usuario o artículo.
-CREATE TABLE IF NOT EXISTS reportes (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  articulo_id BIGINT UNSIGNED NULL,
-  reportante_id BIGINT UNSIGNED NULL,
-  motivo TEXT NOT NULL,
-  estado ENUM('pendiente', 'resuelto') NOT NULL DEFAULT 'pendiente',
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  resuelto_en DATETIME NULL,
-  CONSTRAINT fk_reportes_articulo FOREIGN KEY (articulo_id)
-    REFERENCES articulos(id) ON DELETE SET NULL,
-  CONSTRAINT fk_reportes_reportante FOREIGN KEY (reportante_id)
-    REFERENCES usuarios(id) ON DELETE SET NULL,
-  CONSTRAINT chk_reportes_motivo CHECK (CHAR_LENGTH(TRIM(motivo)) > 0),
-  INDEX idx_reportes_pendientes (estado, creado_en),
-  INDEX idx_reportes_articulo (articulo_id, estado)
-) ENGINE=InnoDB;
 
--- Publicar o retirar un artículo deja una entrada con el motivo de la decisión.
-CREATE TABLE IF NOT EXISTS historial_moderacion (
-  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  reporte_id BIGINT UNSIGNED NULL,
-  moderador_id BIGINT UNSIGNED NULL,
-  decision ENUM('published', 'removed') NOT NULL,
-  motivo TEXT NOT NULL,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_historial_reporte FOREIGN KEY (reporte_id)
-    REFERENCES reportes(id) ON DELETE SET NULL,
-  CONSTRAINT fk_historial_moderador FOREIGN KEY (moderador_id)
-    REFERENCES usuarios(id) ON DELETE SET NULL,
-  CONSTRAINT chk_historial_motivo CHECK (CHAR_LENGTH(TRIM(motivo)) > 0),
-  INDEX idx_historial_reporte (reporte_id, creado_en),
-  INDEX idx_historial_fecha (creado_en)
-) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS notificaciones (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

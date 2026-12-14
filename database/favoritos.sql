@@ -1,3 +1,6 @@
+-- Ejecutar despues de comercio_online.sql.
+USE comercio_online;
+
 CREATE TABLE IF NOT EXISTS favoritos (
   usuario_id BIGINT UNSIGNED NOT NULL,
   articulo_id BIGINT UNSIGNED NOT NULL,

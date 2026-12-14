@@ -19,6 +19,7 @@ Para una instalación nueva con MySQL 8 o superior, ejecútalos en este orden:
 mysql -u TU_USUARIO -p --default-character-set=utf8mb4 -e "source database/comercio_online.sql"
 mysql -u TU_USUARIO -p --default-character-set=utf8mb4 -e "source database/fase_2.sql"
 mysql -u TU_USUARIO -p --default-character-set=utf8mb4 -e "source database/fase_3.sql"
+mysql -u TU_USUARIO -p --default-character-set=utf8mb4 -e "source database/favoritos.sql"
 ```
 
 `fase_3.sql` se ejecuta una sola vez: si se repite, falla porque la columna ya existe.
