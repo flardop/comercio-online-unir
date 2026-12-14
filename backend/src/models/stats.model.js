@@ -14,7 +14,7 @@ export async function obtenerEstadisticas() {
     const [[fila]] = await pool.query(`SELECT
         (SELECT COUNT(*) FROM articulos WHERE estado_publicacion='published') AS publishedArticles,
         (SELECT COUNT(*) FROM usuarios WHERE estado='activo') AS activeUsers,
-        (SELECT COUNT(*) FROM reportes WHERE estado='resolved') AS handledReports,
+        (SELECT COUNT(*) FROM reportes WHERE estado='resuelto') AS handledReports,
         (SELECT COUNT(*) FROM articulos WHERE estado_publicacion='sold') AS soldArticles`);
     return Object.fromEntries(Object.entries(fila).map(([clave, valor]) => [clave, Number(valor)]));
 }

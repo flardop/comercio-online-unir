@@ -1,3 +1,4 @@
+import { FavoritosService } from '../../core/services/favoritos.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -41,6 +42,14 @@ describe('Perfil público', () => {
         { provide: CategoriaService, useValue: { listar: listarCategorias } },
         { provide: UsuarioService, useValue: { obtener: obtenerUsuario, actualizarPropio } },
         { provide: AuthService, useValue: { currentUser: () => sesion } },
+        {
+          provide: FavoritosService,
+          useValue: {
+            estaMarcado: () => false,
+            alternar: vi.fn(),
+            cargar: vi.fn(),
+          },
+        },
       ],
     });
   });

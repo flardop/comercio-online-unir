@@ -39,10 +39,27 @@
           }
           <div class="flex">
             <button class="primary" type="button" (click)="abrirChat()">{{ chatAbierto() ? "Cerrar chat" : (esDueno() ? "Mensajes" : "Contactar") }}</button>
-            <button class="secondary" type="button" disabled title="Disponible próximamente">♡ Favoritos</button>
-            <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
-              Reportar
-            </button>
+            <button
+              class="secondary"
+              type="button"
+              [disabled]="procesandoFavorito() || articuloPropio()"
+              [attr.aria-pressed]="favorito()"
+              [title]="articuloPropio() ? 'No puedes guardar tu propio artículo' : (favorito() ? 'Quitar de favoritos' : 'Añadir a favoritos')"
+              (click)="alternarFavorito()"
+            >{{ favorito() ? '♥ Quitar de favoritos' : '♡ Añadir a favoritos' }}</button>
+            @if (errorFavorito()) {
+              <p class="note" role="alert">
+                {{ errorFavorito() }}
+                @if (!usuarioActual()) {
+                  <a routerLink="/login">Iniciar sesión</a>
+                }
+              </p>
+            }
+            @if (!articuloPropio()) {
+              <button class="outline" type="button" (click)="abrirReporte()" [disabled]="exitoReporte()">
+                Reportar
+              </button>
+            }
           </div>
 
           @if (exitoReporte()) {

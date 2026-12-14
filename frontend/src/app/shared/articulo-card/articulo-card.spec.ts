@@ -2,12 +2,24 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ARTICLES } from '../../core/mocks/datos-prueba';
 import { ArticuloCard } from './articulo-card';
+import { FavoritosService } from '../../core/services/favoritos.service';
 
 describe('ArticuloCard', () => {
   let fixture: ComponentFixture<ArticuloCard>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: FavoritosService,
+          useValue: {
+            estaMarcado: () => false,
+            alternar: vi.fn(),
+          },
+        },
+      ],
+    });
     fixture = TestBed.createComponent(ArticuloCard);
   });
 
@@ -44,11 +56,13 @@ describe('ArticuloCard', () => {
     expect(elemento.querySelector('.emojiFallback')?.textContent).toBe('📷');
   });
 
-  it('el corazón está desactivado', () => {
+  it('permite utilizar el corazon de favoritos', () => {
     fixture.componentRef.setInput('article', ARTICLES[0]);
     const corazon = el().querySelector<HTMLButtonElement>('button.heart');
-    expect(corazon?.disabled).toBe(true);
-    expect(corazon?.getAttribute('title')).toBe('Disponible próximamente');
+
+    expect(corazon).not.toBeNull();
+    expect(corazon?.disabled).toBe(false);
+    expect(corazon?.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('indica la ubicación sin indicar si el artículo no tiene ciudad', () => {

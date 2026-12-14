@@ -7,6 +7,7 @@ import apiModeration from './moderation.router.js';
 import apiAdmin from './admin.router.js';
 import apiNotifications from './notifications.router.js';
 import apiReports from './reports.router.js';
+import apiFavorites from './favorites.router.js';
 
 const router = Router();
 
@@ -18,6 +19,7 @@ router.use('/moderation', apiModeration);
 router.use('/admin', apiAdmin);
 router.use('/notifications', apiNotifications);
 router.use('/reports', apiReports);
+router.use('/favorites', apiFavorites);
 router.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 export default router;

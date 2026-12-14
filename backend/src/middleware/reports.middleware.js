@@ -25,6 +25,11 @@ export async function targetExists(req, res, next) {
             error: { code: 'NOT_FOUND', message: 'Artículo no encontrado.' },
         });
     }
+    if (Number(target.ownerId) === Number(req.auth.userId)) {
+        return res.status(400).json({
+            error: { code: 'OWN_ARTICLE', message: 'No puedes reportar tu propio artículo.' },
+        });
+    }
     next();
 }
 
