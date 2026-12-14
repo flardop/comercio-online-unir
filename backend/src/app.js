@@ -25,6 +25,8 @@ app.use((req, res, next) => {
     });
 });
 
+app.use(errorHandler);
+
 app.use((err, _req, res, _next) => {
   if (err?.name === 'ZodError') {
     return res.status(400).json({
@@ -52,10 +54,7 @@ export function errorHandler(err, req, res, next) {
       error: { code: "VALIDATION_ERROR", message: err.message },
     });
   }
-  console.error(err);
-  res.status(500).json({
-    error: { code: "INTERNAL_ERROR", message: "Error interno del servidor" },
-  });
+  return next(err);
 }
 
 export default app;

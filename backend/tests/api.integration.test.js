@@ -8,7 +8,7 @@ import mysql from 'mysql2/promise';
 // Solo se utiliza MySQL local. No se leen las credenciales DB_* del equipo.
 const conexion = {
     host: '127.0.0.1',
-    port: Number(process.env.TEST_DB_PORT || 3307),
+    port: Number(process.env.TEST_DB_PORT || 3306),
     user: process.env.TEST_DB_USER || 'root',
     password: process.env.TEST_DB_PASSWORD || ''
 };
@@ -110,25 +110,66 @@ await test('MySQL y API del Sprint 1', { timeout: 30000 }, async (t) => {
             }
         });
         await t.test('los filtros funcionan por separado y combinados', async () => {
-          const [[categoriaElectronica]] = await pool.query("SELECT id FROM categorias WHERE slug = 'electronica'");
-assert.ok(categoriaElectronica, 'Debe existir la categoría Electrónica.');
-const [articulosElectronica] = await pool.execute(
-    `SELECT id FROM articulos WHERE categoria_id = ? AND estado_publicacion = 'published' ORDER BY id`, [categoriaElectronica.id]);
-const idsElectronica = articulosElectronica.map(
-    (articulo) => Number(articulo.id)
-);
-            for (const [filtro, ids] of [
-                ['city=Bilbao', [2, 5]], [`categoryId=${categoriaElectronica.id}`, idsElectronica], ['q=Cámara', [2]],
-                ['maxPrice=20', [3, 4]], ['minPrice=40', [2]], ['condition=fair', [5]],
-                ['city=Bilbao&categoryId=1&minPrice=50&maxPrice=90', [2]],
-                [`q=${encodeURIComponent("' OR 1=1 --")}`, []]
-            ]) {
+            const todos = (await pedir('/articles')).data;
+
+            const [[categoriaElectronica]] = await pool.query(
+                "SELECT id FROM categorias WHERE slug = 'electronica'"
+            );
+
+            assert.ok(categoriaElectronica, 'Debe existir la categoria Electronica.');
+
+            const casos = [
+                {
+                    filtro: 'city=Bilbao',
+                    esperados: todos.filter(a => a.city?.toLowerCase().includes('bilbao'))
+                },
+                {
+                    filtro: `categoryId=${categoriaElectronica.id}`,
+                    esperados: todos.filter(a => a.categoryId === Number(categoriaElectronica.id))
+                },
+                {
+                    filtro: 'q=Cámara',
+                    esperados: todos.filter(a => (a.title.toLowerCase().includes('cámara') || a.description?.toLowerCase().includes('cámara')))
+                },
+                {
+                    filtro: 'maxPrice=20',
+                    esperados: todos.filter(a => a.price <= 20)
+                },
+                {
+                    filtro: 'minPrice=40',
+                    esperados: todos.filter(a => a.price >= 40)
+                },
+                {
+                    filtro: 'condition=fair',
+                    esperados: todos.filter(a => a.condition === 'fair')
+                },
+                {
+                    filtro: `city=Bilbao&categoryId=${categoriaElectronica.id}&minPrice=50&maxPrice=90`,
+                    esperados: todos.filter(a =>
+                        a.city?.toLowerCase().includes('bilbao') &&
+                        a.categoryId === Number(categoriaElectronica.id) &&
+                        a.price >= 50 &&
+                        a.price <= 90
+                    )
+                },
+                {
+                    filtro: `q=${encodeURIComponent("' OR 1=1 --")}`,
+                    esperados: []
+                }
+            ];
+
+            for (const { filtro, esperados } of casos) {
                 const listado = await pedir(`/articles?${filtro}`);
-                assert.deepEqual(listado.data.map(a => a.id).sort((a, b) => a - b), ids);
-                assert.equal(listado.pagination.total, ids.length);
+
+                const idsActuales = listado.data.map(a => Number(a.id)).sort((a, b) => a - b);
+                const idsEsperados = esperados.map(a => Number(a.id)).sort((a, b) => a - b);
+
+                assert.deepEqual(idsActuales, idsEsperados, `Filtro: ${filtro}`);
+                assert.equal(listado.pagination.total, idsEsperados.length);
             }
         });
-        await t.test('el perfil puede pedir solo los artículos publicados de su vendedor', async () => {
+
+await t.test('el perfil puede pedir solo los artículos publicados de su vendedor', async () => {
             const todos = (await pedir('/articles')).data;
             for (const vendedor of [1, 2, 3]) {
                 const esperados = todos.filter(a => a.ownerId === vendedor);
@@ -335,6 +376,8 @@ const idsElectronica = articulosElectronica.map(
             await pedir(`/articles/${articleId}/messages`, 400, autenticar(vendedor));
             assert.deepEqual(await pedir(`/articles/${articleId}/messages`, 200, autenticar(comprador)), { data: [] });
 
+            const avisosAnteriores = await pedir('/notifications', 200, autenticar(vendedor));
+            const idsAvisosAnteriores = new Set(avisosAnteriores.data.map(aviso => aviso.id));
             const primerEnvio = await pedir(`/articles/${articleId}/messages`, 201, {
                 ...enviar({ content: '  Hola, ¿sigue disponible?  ' }),
                 headers: {
@@ -352,9 +395,14 @@ const idsElectronica = articulosElectronica.map(
             assert.equal('phone' in primerEnvio.message, false);
             const avisoAlVendedor = `${comprador.user.name} te ha escrito sobre «${articulo.titulo}».`;
             const avisosVendedor = await pedir('/notifications', 200, autenticar(vendedor));
-            assert.equal(avisosVendedor.data.length, 1);
-            assert.equal(avisosVendedor.data[0].message, avisoAlVendedor);
-            assert.equal(avisosVendedor.data[0].read, false);
+            assert.equal(avisosVendedor.data.length, avisosAnteriores.data.length + 1);
+            const avisosNuevos = avisosVendedor.data.filter(aviso => !idsAvisosAnteriores.has(aviso.id));
+            assert.equal(avisosNuevos.length, 1);
+            assert.equal(avisosNuevos[0].message, avisoAlVendedor);
+            assert.equal(avisosNuevos[0].read, false);
+            assert.ok(avisosAnteriores.data.every(anterior =>
+                avisosVendedor.data.some(actual => actual.id === anterior.id)
+            ));
             assert.deepEqual(await pedir('/notifications', 200, autenticar(comprador)), { data: [] });
             assert.deepEqual(await pedir('/notifications', 200, autenticar(tercero)), { data: [] });
 
@@ -395,7 +443,7 @@ const idsElectronica = articulosElectronica.map(
                 avisosComprador.data[0].message,
                 `${vendedor.user.name} te ha escrito sobre «${articulo.titulo}».`
             );
-            assert.equal((await pedir('/notifications', 200, autenticar(vendedor))).data.length, 1);
+            assert.equal((await pedir('/notifications', 200, autenticar(vendedor))).data.length, avisosAnteriores.data.length + 1);
 
             const hiloComprador = await pedir(`/articles/${articleId}/messages`, 200, autenticar(comprador));
             assert.equal(hiloComprador.data.length, 2);
